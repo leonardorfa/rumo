@@ -1318,8 +1318,50 @@ console.log("tempo com segundos e dados completos ok");
   assert.equal(W.sementeDoDia("2026-12-02") - W.sementeDoDia("2026-12-01"), 1);
   assert.equal(W.equivalente(c, 12000).frase, "1 ônibus", "sem semente continua a maior que cabe");
   assert.equal(W.equivalente(c, 3, 7).coisa, null);
-  for (const f of ["components/Corrida.tsx", "components/MapaSat.tsx", "lib/corrida.ts", "lib/percursos.ts"])
+  for (const f of ["components/Corrida.tsx", "components/MapaSat.tsx", "lib/corrida.ts", "lib/percursos.ts", "lib/cartao.ts", "components/CartaoCorrida.tsx"])
     assert.ok(!/(?![©])\p{Extended_Pictographic}/u.test(fs.readFileSync(f, "utf8")), f + ": corrida sem emoji");
 }
 console.log("comparações revezando ok");
+
+// ---- ritmo ideal por km e cartão da corrida ----
+{
+  const C = require("../lib/corrida") as typeof import("../lib/corrida");
+  const K = require("../lib/cartao") as typeof import("../lib/cartao");
+  const d0 = { version: 1, txs: [], father: [], rules: [], config: DEFAULT_CONFIG, lastBackup: null } as unknown as Data;
+  const r0 = C.ritmosDe(d0, "2026-12-01");
+  assert.deepEqual([r0.origem, r0.leve, r0.longo, r0.forte, r0.prova], ["inicial", 480, 495, 435, 460]);
+  // sai das suas corridas (a do próprio dia não muda a meta dele)
+  let d = C.saveCorrida(d0, { id: "", date: "2026-11-29", km: 3, seg: 1350 });
+  assert.deepEqual([C.ritmosDe(d, "2026-12-02").origem, C.ritmosDe(d, "2026-12-02").leve, C.ritmosDe(d, "2026-11-29").origem], ["corridas", 460, "inicial"]);
+  assert.equal(C.ritmosPara(d, "2026-12-02", "2026-11-29").leve, 460, "a corrida de hoje já ajusta a próxima sessão");
+  assert.equal(C.ritmosPara(d, "2027-07-25", "2026-11-30").leve, 460, "sessão distante usa as corridas recentes");
+  assert.equal(C.ritmosPara(d, "2026-11-29", "2026-11-29").origem, "inicial");
+  d = C.setPlano(d, { ritmoLeve: 420, metaMeia: 8862 });
+  assert.deepEqual([C.ritmosDe(d, "2026-12-02").origem, C.ritmosDe(d, "2026-12-02").leve, C.ritmosDe(d, "2026-12-02").prova], ["meu", 420, 420]);
+  // toda sessão do plano tem ritmo para cada km, somando a distância dela
+  const pl = C.gerarPlano("2026-11-29", "2027-07-25", [0, 3]);
+  for (const x of pl.semanas.flatMap((w) => w.sessoes)) {
+    const kms = C.kmDaSessao(x.trechos, r0);
+    assert.ok(Math.abs(kms.reduce((a, k) => a + k.km, 0) - x.km!) < 0.02, `${x.date} ${x.titulo}: os km somam a sessão`);
+    assert.equal(kms.length, Math.ceil(x.km! - 0.005), x.titulo);
+    assert.ok(kms.every((k) => k.pace >= 360 && k.pace <= 700), x.titulo + ": ritmo possível");
+  }
+  const alterna = C.kmDaSessao([{ m: 500, r: "leve" }, { m: 500, r: "andar" }], r0);
+  assert.equal(alterna[0].pace, (480 + r0.andar) / 2, "km que alterna é a média");
+  const longao = C.kmDaSessao(pl.semanas[12].sessoes[1].trechos, r0);
+  assert.ok(longao[0].pace > longao[1].pace && longao[1].pace > longao[2].pace, "começa mais solto e chega no alvo");
+  const prova = C.kmDaSessao(pl.semanas[33].sessoes[1].trechos, r0);
+  assert.deepEqual([prova.length, prova[0].pace, prova[5].pace, prova[20].pace], [22, 472, 460, 455]);
+  assert.ok(C.metaDoDia(C.setPlano(d0, { inicio: "2026-11-29", prova: "2027-07-25" }), "2026-12-02")!.length === 3);
+  assert.equal(C.metaDoDia(d0, "2026-12-02"), null);
+  // cartão
+  const c = { id: "x", date: "2026-11-29", hora: "06:30", km: 3.42, seg: 1607, elev: 22, kcal: 265 };
+  assert.equal(K.tituloDaCorrida(c), "Corrida de domingo de manhã");
+  assert.equal(K.tituloDaCorrida({ ...c, hora: undefined }), "Corrida de domingo");
+  assert.deepEqual(K.numerosDoCartao(c).principais.map((x) => x[1]), ["3,42 km", "7:50 /km", "26:47"]);
+  assert.deepEqual(K.numerosDoCartao(c).extras.map((x) => x[0]), ["Subida", "Calorias"]);
+  const fs = require("fs") as typeof import("fs");
+  assert.ok(/crossOrigin = "anonymous"/.test(fs.readFileSync("lib/cartao.ts", "utf8")), "sem crossOrigin a imagem do cartão não salva");
+}
+console.log("ritmo por km e cartão ok");
 

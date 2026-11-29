@@ -188,6 +188,8 @@ export interface PlanoCorrida {
   dias?: number[]; // dias da semana de corrida (0 domingo)
   destinos?: { nome: string; km: number }[];
   semSatelite?: boolean;
+  ritmoLeve?: number; // seg/km que você escolheu (sem isso, sai das suas corridas)
+  metaMeia?: number; // tempo que quer fazer na meia, em segundos
 }
 
 /** Treino: peso, agenda da semana, rotinas e o que você fez em cada dia. */

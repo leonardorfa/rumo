@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { aiConfig, lerStrava, saveAiConfig } from "@/lib/ai";
 import {
   ateOnde, avisosCorrida, comprimento, conferirStrava, corridasOf, corridaValida, deleteCorrida, deletePercurso, destinosOf, fmtKm, fmtPace, fmtTempo,
-  gerarPlano, juntaTempo, MEIA_KM, pace, parciais, percursosOf, previsao, separaTempo, planoDe, pontoNoKm, proximaSessao, provaPadrao, resumoCorridas, saveCorrida, savePercurso, setPlano, trecho,
+  gerarPlano, juntaTempo, kmDaSessao, MEIA_KM, metaDoDia, ritmosPara, type Ritmos, type Sessao, pace, parciais, percursosOf, previsao, separaTempo, planoDe, pontoNoKm, proximaSessao, provaPadrao, resumoCorridas, saveCorrida, savePercurso, setPlano, trecho,
   type LatLon, type LeituraStrava,
 } from "@/lib/corrida";
 import { localDay } from "@/lib/format";
@@ -12,6 +12,7 @@ import { WEEKDAYS } from "@/lib/life";
 import type { Percurso } from "@/lib/percursos";
 import { update, useData } from "@/lib/store";
 import type { Corrida } from "@/lib/types";
+import CartaoCorrida, { MiniRota } from "./CartaoCorrida";
 import { BarsChart, TrendChart } from "./charts";
 import MapaSat, { type Marco } from "./MapaSat";
 import { act, Button, Card, Expandir, FilePick, Progress, Section, Sheet, toast } from "./ui";
@@ -49,6 +50,9 @@ export default function CorridaAba() {
               <div className="text-[22px] font-bold">{sessao.titulo}</div>
               <div className="text-[13px] text-ink2">{sessao.detalhe}</div>
               <div className="text-[12px] text-ink3 mt-1">{sessao.fase}</div>
+              <Expandir key={sessao.date} aberto className="mt-2" titulo={<span className="text-[14px] font-semibold">Ritmo ideal de cada km</span>}>
+                <TabelaRitmos sessao={sessao} ritmos={ritmosPara(d, sessao.date)} />
+              </Expandir>
             </>
           ) : <div className="font-semibold">Plano concluído.</div>}
           {p.prova && p.prova >= hoje && <div className="text-[13px] text-ink2 mt-2">Meia maratona em {dataBR(p.prova)}: faltam {Math.round((Date.parse(p.prova) - Date.parse(hoje)) / 864e5)} dias.</div>}
@@ -59,6 +63,8 @@ export default function CorridaAba() {
         <Button tone="primary" onClick={() => setStrava(true)}>Print do Strava</Button>
         <Button onClick={() => setForm({})}>Anotar na mão</Button>
       </div>
+
+      {plano && <MeusRitmos />}
 
       {avisos.length > 0 && (
         <Card className="mt-3">
@@ -100,6 +106,7 @@ export default function CorridaAba() {
               const perc = percursosOf(d).find((x) => x.id === c.percursoId);
               return (
                 <button key={c.id} onClick={() => setVer(c.id)} className={`w-full flex items-center gap-3 py-3 text-left ${i ? "border-t border-line" : ""}`}>
+                  <MiniRota percurso={perc} />
                   <span className="flex-1 min-w-0">
                     <span className="block">{diaCurto(c.date)} · <b>{fmtKm(c.km)}</b></span>
                     <span className="block text-[12px] text-ink2">{fmtTempo(c.seg)} · {fmtPace(pace(c))}{c.fc ? ` · ${c.fc} bpm` : ""}{c.kcal ? ` · ${c.kcal} kcal` : ""}</span>
@@ -173,6 +180,9 @@ function PlanoCompleto({ semanas, aviso, onMudar }: { semanas: ReturnType<typeof
                 <div key={x.date} className="py-1.5 text-[14px]">
                   <div>{corridas.some((c) => c.date === x.date) ? <b className="text-ok">✓ </b> : null}{diaCurto(x.date)}: <b>{x.titulo}</b></div>
                   <div className="text-[12px] text-ink3">{x.detalhe}</div>
+                  <Expandir titulo={<span className="text-[13px] text-link font-semibold">Ritmo de cada km</span>}>
+                    <TabelaRitmos sessao={x} ritmos={ritmosPara(d, x.date)} />
+                  </Expandir>
                 </div>
               ))}
             </Expandir>
@@ -184,6 +194,71 @@ function PlanoCompleto({ semanas, aviso, onMudar }: { semanas: ReturnType<typeof
         </div>
       </Card>
     </>
+  );
+}
+
+// ---------- ritmo ideal ----------
+
+function TabelaRitmos({ sessao, ritmos }: { sessao: Sessao; ritmos: Ritmos }) {
+  const kms = kmDaSessao(sessao.trechos, ritmos);
+  const anda = sessao.trechos.some((t) => t.r === "andar");
+  const tiros = sessao.trechos.some((t) => t.r === "forte");
+  return (
+    <div className="mt-1">
+      {anda && <p className="text-[12px] text-ink2 mb-1">Correndo a {fmtPace(ritmos.leve)} e andando a {fmtPace(ritmos.andar)}. Cada km dá a média abaixo.</p>}
+      {tiros && <p className="text-[12px] text-ink2 mb-1">Nos trechos fortes, {fmtPace(ritmos.forte)}; nos leves, {fmtPace(ritmos.leve)}.</p>}
+      <div className="grid grid-cols-3 text-[11px] text-ink3 border-b border-line pb-1"><span>Km</span><span className="text-center">Ritmo ideal</span><span className="text-right">Relógio</span></div>
+      {kms.map((x) => (
+        <div key={x.n} className="grid grid-cols-3 text-[13px] py-1 border-b border-line last:border-b-0">
+          <span>{x.km < 0.995 ? `+${num(x.km, 2)}` : x.n}</span>
+          <span className="num text-center font-semibold">{fmtTempo(x.pace)}</span>
+          <span className="num text-right text-ink2">{fmtTempo(x.acum)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MeusRitmos() {
+  const d = useData();
+  const r = ritmosPara(d, "9999-12-31"); // os que valem daqui para a frente
+  const p = planoDe(d);
+  const [aberto, setAberto] = useState(false);
+  const [leve, setLeve] = useState<Tempo>({ h: "", m: "", s: "" });
+  const [meta, setMeta] = useState<Tempo>({ h: "", m: "", s: "" });
+  const vLeve = juntaTempo("", leve.m, leve.s), vMeta = juntaTempo(meta.h, meta.m, meta.s);
+  const temLeve = !!(leve.m || leve.s), temMeta = !!(meta.h || meta.m || meta.s);
+  const ok = (!temLeve || (vLeve >= 180 && vLeve <= 900)) && (!temMeta || (vMeta >= 3600 && vMeta <= 18000));
+  const abrir = () => { const a = separaTempo(p.ritmoLeve), b = separaTempo(p.metaMeia); setLeve(a); setMeta(b); setAberto(true); };
+  return (
+    <Card className="mt-3">
+      <div className="flex justify-between items-center"><span className="font-semibold">Seus ritmos por km</span><button className="text-link text-[14px] font-semibold" onClick={abrir}>Ajustar</button></div>
+      <div className="grid grid-cols-4 text-center mt-2">
+        {([["Leve", r.leve], ["Longão", r.longo], ["Forte", r.forte], ["Prova", r.prova]] as const).map(([n, v]) => (
+          <div key={n}><div className="num font-bold">{fmtTempo(v)}</div><div className="text-[11px] text-ink3">{n}</div></div>
+        ))}
+      </div>
+      <p className="text-[12px] text-ink3 mt-2">
+        {r.origem === "meu" ? "Calculados do ritmo leve que você escolheu." : r.origem === "corridas" ? "Calculados das suas corridas dos últimos 60 dias." : "Estimativa inicial. Ajustam sozinhos quando você registrar corridas."} O que manda é conseguir conversar no ritmo leve.
+      </p>
+      {aberto && (
+        <Sheet open onClose={() => setAberto(false)} title="Seus ritmos">
+          <fieldset className="mb-3">
+            <legend className="text-[13px] text-ink3 px-1 mb-1">Ritmo leve por km (em branco = automático)</legend>
+            <div className="grid grid-cols-2 gap-2">
+              <label><input inputMode="numeric" className="num text-center" value={leve.m} onChange={(e) => setLeve({ ...leve, m: soDigitos(e.target.value) })} aria-label="Ritmo leve: minutos" /><span className="block text-[11px] text-ink3 text-center">min</span></label>
+              <label><input inputMode="numeric" className="num text-center" value={leve.s} onChange={(e) => setLeve({ ...leve, s: soDigitos(e.target.value) })} aria-label="Ritmo leve: segundos" /><span className="block text-[11px] text-ink3 text-center">seg</span></label>
+            </div>
+          </fieldset>
+          <CamposTempo rotulo="Tempo que quer fazer na meia (em branco = automático)" valor={meta} onChange={setMeta} />
+          {!ok && <p className="text-[12px] text-alert mb-2">O ritmo vai de 3:00 a 15:00 por km e a meia de 1 a 5 horas.</p>}
+          <Button tone="primary" className="w-full" disabled={!ok} onClick={() => {
+            act("Ritmos salvos", (dd) => setPlano(dd, { ritmoLeve: temLeve ? vLeve : undefined, metaMeia: temMeta ? vMeta : undefined }));
+            setAberto(false);
+          }}>Salvar</Button>
+        </Sheet>
+      )}
+    </Card>
   );
 }
 
@@ -454,6 +529,7 @@ function DetalheSheet({ c, onClose, onEditar }: { c: Corrida; onClose: () => voi
   const ps = parciais(c);
   const [sel, setSel] = useState<number | null>(null);
   const media = pace(c);
+  const meta = metaDoDia(d, c.date);
   const inteiros = ps.filter((x) => x.km >= 0.5);
   const rapido = inteiros.reduce((a, x) => (x.pace < a.pace ? x : a), ps[0]);
   const lento = inteiros.reduce((a, x) => (x.pace > a.pace ? x : a), ps[0]);
@@ -465,6 +541,7 @@ function DetalheSheet({ c, onClose, onEditar }: { c: Corrida; onClose: () => voi
   const destaque = perc && sel ? trecho(perc, fimDe(sel - 1), fimDe(sel)) : undefined;
   return (
     <Sheet open onClose={onClose} title={`${diaCurto(c.date)} · ${fmtKm(c.km)}`}>
+      <CartaoCorrida c={c} percurso={perc} />
       {c.hora && <p className="text-[13px] text-ink3 mb-2">Começou às {c.hora}.</p>}
       <div className="grid grid-cols-3 gap-2 text-center mb-3">
         {[[fmtTempo(c.seg), "em movimento"], [fmtTempo(media), "ritmo /km"], [`${num((c.km / c.seg) * 3600, 2)} km/h`, "velocidade"],
@@ -483,6 +560,7 @@ function DetalheSheet({ c, onClose, onEditar }: { c: Corrida; onClose: () => voi
           <p className="text-[12px] text-ink3 mb-3">{perc.nome}. Cada bolinha é onde terminou um km, contando do ponto verde pelo traçado (estimativa, o app não usa o seu GPS). Verde foi mais rápido que a média, laranja mais lento.</p>
         </>
       ) : <p className="text-[13px] text-ink3 mb-3">Edite e escolha o lugar para ver os km no mapa.</p>}
+      {meta && <p className="text-[13px] text-ink2 mb-2">A meta é o ritmo que o plano pedia para este dia.</p>}
       <div className="card px-3 mb-3">
         {ps.map((x) => (
           <button key={x.n} onClick={() => setSel(sel === x.n ? null : x.n)} aria-pressed={sel === x.n}
@@ -495,6 +573,10 @@ function DetalheSheet({ c, onClose, onEditar }: { c: Corrida; onClose: () => voi
             <span className="text-right">
               <span className="block num text-[14px] font-semibold">{x.estimado ? "≈ " : ""}{fmtTempo(x.pace)}</span>
               <span className="block text-[11px] text-ink3">{Math.abs(x.pace - media) < 1 ? "na média" : `${x.pace < media ? "−" : "+"}${Math.round(Math.abs(x.pace - media))} s`}</span>
+              {meta?.[x.n - 1] && !x.estimado && (() => {
+                const dif = Math.round(x.pace - meta[x.n - 1].pace);
+                return <span className={`block text-[11px] font-semibold ${Math.abs(dif) <= 15 ? "text-ok" : "text-alert"}`}>meta {fmtTempo(meta[x.n - 1].pace)}{Math.abs(dif) <= 15 ? " · dentro" : dif < 0 ? " · rápido demais" : " · mais lento"}</span>;
+              })()}
             </span>
           </button>
         ))}

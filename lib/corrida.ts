@@ -161,7 +161,9 @@ export const setPlano = (d: Data, patch: Partial<PlanoCorrida>): Data => setFit(
 
 // ---------- plano de iniciante até a meia maratona ----------
 
-export interface Sessao { date: string; titulo: string; detalhe: string; km?: number }
+/** Um pedaço da sessão: quantos metros e em que tipo de ritmo (`mais` = segundos a somar por km). */
+export interface Trecho { m: number; r: "leve" | "longo" | "forte" | "prova" | "andar"; mais?: number }
+export interface Sessao { date: string; titulo: string; detalhe: string; km?: number; trechos: Trecho[] }
 export interface Semana { n: number; fase: string; sessoes: Sessao[] }
 
 const segundaDe = (iso: string) => addDaysIso(iso, -((new Date(`${iso}T12:00:00`).getDay() + 6) % 7));
@@ -184,6 +186,14 @@ const INICIO: [number, number, number, number][] = [
 const AQUECE = "500 m andando antes e depois.";
 const LEVE = "Ritmo leve: dá para conversar.";
 const trechoTxt = (m: number) => (m < 1000 ? `${m} m` : fmtKm(m / 1000));
+/** Corrida contínua: o primeiro km mais solto para aquecer, depois o ritmo alvo. */
+const estavel = (km: number, r: Trecho["r"]): Trecho[] =>
+  [{ m: Math.min(km, 1) * 1000, r, mais: 15 }, { m: Math.min(Math.max(km - 1, 0), 1) * 1000, r, mais: 5 }, { m: Math.max(km - 2, 0) * 1000, r }].filter((t) => t.m > 0);
+/** 4 × (500 m forte + 300 m leve) no meio de uma corrida leve. */
+const comTiros = (km: number): Trecho[] => {
+  const antes = (km - 3.2) / 2;
+  return [...estavel(antes, "leve"), ...Array.from({ length: 4 }, (): Trecho[] => [{ m: 500, r: "forte" }, { m: 300, r: "leve" }]).flat(), { m: antes * 1000, r: "leve" }];
+};
 
 /**
  * Duas corridas por semana (a do domingo é a longa). Fase 1: correr e andar. Fase 2: o longão cresce
@@ -205,28 +215,31 @@ export function gerarPlano(inicio: string, prova: string, dias: number[] = [0, 3
       const [a, b, c, w] = INICIO[i];
       const txt = (r: number) => {
         const km = r2((r * (c + w)) / 1000);
-        return { titulo: `${fmtKm(km)} correndo e andando`, km, detalhe: `${r} × (${trechoTxt(c)} correndo + ${trechoTxt(w)} andando). ${AQUECE} ${LEVE}` };
+        const trechos = Array.from({ length: r }, (): Trecho[] => [{ m: c, r: "leve" }, { m: w, r: "andar" }]).flat();
+        return { titulo: `${fmtKm(km)} correndo e andando`, km, trechos, detalhe: `${r} × (${trechoTxt(c)} correndo + ${trechoTxt(w)} andando). ${AQUECE} ${LEVE}` };
       };
       fase = "Correr e andar"; curta = txt(a); longa = txt(b);
     } else if (i === 8) {
       fase = "Correr e andar";
-      curta = { titulo: "3 km correndo sem parar", km: 3, detalhe: `${AQUECE} ${LEVE}` };
-      longa = { titulo: "4 km correndo sem parar", km: 4, detalhe: `${AQUECE} Vá devagar o bastante para não precisar andar.` };
+      curta = { titulo: "3 km correndo sem parar", km: 3, trechos: estavel(3, "leve"), detalhe: `${AQUECE} ${LEVE}` };
+      longa = { titulo: "4 km correndo sem parar", km: 4, trechos: estavel(4, "longo"), detalhe: `${AQUECE} Vá devagar o bastante para não precisar andar.` };
     } else if (i < n - 2) {
       const k = i - 9, leve = k % 4 === 3 && k !== construcao - 1;
       const km = meio((5 + (13 * k) / Math.max(1, construcao - 1)) * (leve ? 0.75 : 1));
       const meioKm = meio(Math.min(8, 4 + k * 0.2) * (leve ? 0.8 : 1));
       fase = leve ? "Base (semana leve)" : "Base";
-      curta = { titulo: `${fmtKm(meioKm)}`, km: meioKm, detalhe: k >= construcao / 2 && !leve ? "No meio, 4 × (500 m mais forte + 300 m leve)." : LEVE };
-      longa = { titulo: `Longão de ${fmtKm(km)}`, km, detalhe: km >= 10 ? "Ritmo leve. Leve água e teste o que vai comer na prova." : LEVE };
+      const tiros = k >= construcao / 2 && !leve;
+      curta = { titulo: `${fmtKm(meioKm)}`, km: meioKm, trechos: tiros ? comTiros(meioKm) : estavel(meioKm, "leve"), detalhe: tiros ? "No meio, 4 × (500 m mais forte + 300 m leve)." : LEVE };
+      longa = { titulo: `Longão de ${fmtKm(km)}`, km, trechos: estavel(km, "longo"), detalhe: km >= 10 ? "Ritmo leve. Leve água e teste o que vai comer na prova." : LEVE };
     } else if (i === n - 2) {
       fase = "Descanso antes da prova";
-      curta = { titulo: "6 km", km: 6, detalhe: LEVE };
-      longa = { titulo: "Longão de 12 km", km: 12, detalhe: LEVE };
+      curta = { titulo: "6 km", km: 6, trechos: estavel(6, "leve"), detalhe: LEVE };
+      longa = { titulo: "Longão de 12 km", km: 12, trechos: estavel(12, "longo"), detalhe: LEVE };
     } else {
       fase = "Semana da prova";
-      curta = { titulo: "4 km bem leves", km: 4, detalhe: "Só para soltar as pernas." };
-      longa = { titulo: "Meia maratona", km: MEIA_KM, detalhe: "Comece mais devagar do que dá vontade." };
+      curta = { titulo: "4 km bem leves", km: 4, trechos: estavel(4, "longo"), detalhe: "Só para soltar as pernas." };
+      const trechosProva: Trecho[] = [{ m: 3000, r: "prova", mais: 12 }, { m: 13000, r: "prova" }, { m: 5100, r: "prova", mais: -5 }];
+      longa = { titulo: "Meia maratona", km: MEIA_KM, trechos: trechosProva, detalhe: "Comece mais devagar do que dá vontade." };
     }
     let sessoes = ordem.map((dow): Sessao => ({ date: addDaysIso(seg, (dow + 6) % 7), ...(dow === longo ? longa : curta) }));
     // dia extra além dos dois: sempre uma corrida curta e leve
@@ -235,6 +248,70 @@ export function gerarPlano(inicio: string, prova: string, dias: number[] = [0, 3
   });
   return { semanas, aviso: n < 24 ? "Prazo apertado: se sentir dor ou cansaço que não passa, repita a semana ou adie a prova." : null };
 }
+
+// ---------- ritmo ideal de cada km ----------
+
+export interface Ritmos { leve: number; longo: number; forte: number; prova: number; andar: number; origem: "inicial" | "corridas" | "meu" }
+export const RITMO_INICIAL = 480; // 8:00 /km, até existir uma corrida sua
+const de5 = (v: number) => Math.round(v / 5) * 5;
+
+/**
+ * Ritmos alvo (segundos por km). O leve vem do que você escolheu ou do meio das suas corridas dos últimos
+ * 60 dias antes de `hoje`, com 10 s de folga (iniciante costuma correr mais forte do que devia).
+ * Longão 15 s mais lento, tiros 45 s mais rápidos, prova 20 s mais rápida ou o tempo que você quer fazer.
+ */
+export function ritmosDe(d: Data, hoje = localDay()): Ritmos {
+  const p = planoDe(d);
+  const desde = addDaysIso(hoje, -60);
+  const recentes = corridasOf(d).filter((c) => c.date >= desde && c.date < hoje && c.km >= 1).map(pace).sort((a, b) => a - b);
+  const m = Math.floor(recentes.length / 2);
+  const meioPace = recentes.length ? (recentes.length % 2 ? recentes[m] : (recentes[m - 1] + recentes[m]) / 2) : null;
+  const leve = de5(p.ritmoLeve ?? (meioPace ? Math.min(720, Math.max(270, meioPace + 10)) : RITMO_INICIAL));
+  return {
+    leve, longo: leve + 15, forte: leve - 45, prova: p.metaMeia ? Math.round(p.metaMeia / MEIA_KM) : leve - 20,
+    andar: Math.min(780, Math.max(600, leve + 150)), origem: p.ritmoLeve ? "meu" : meioPace ? "corridas" : "inicial",
+  };
+}
+
+/**
+ * Ritmos para mostrar numa sessão: a que já passou usa o que se sabia no dia; a que vem usa tudo até hoje
+ * (a corrida de hoje já conta para a próxima, e uma data distante não "esquece" as corridas recentes).
+ */
+export const ritmosPara = (d: Data, dataSessao: string, hoje = localDay()) => ritmosDe(d, dataSessao <= hoje ? dataSessao : addDaysIso(hoje, 1));
+
+export interface KmAlvo { n: number; km: number; pace: number; seg: number; acum: number }
+/** O ritmo que cada km da sessão deve ter (média do km quando ele mistura trechos). */
+export function kmDaSessao(trechos: Trecho[], r: Ritmos): KmAlvo[] {
+  const out: KmAlvo[] = [];
+  let m = 0, seg = 0, acum = 0;
+  const fecha = () => { acum += seg; out.push({ n: out.length + 1, km: r2(m / 1000), pace: seg / (m / 1000), seg, acum }); m = 0; seg = 0; };
+  for (const t of trechos) {
+    let falta = t.m;
+    while (falta > 0.01) {
+      const parte = Math.min(falta, 1000 - m);
+      m += parte; seg += (parte / 1000) * (r[t.r] + (t.mais ?? 0)); falta -= parte;
+      if (m >= 999.99) fecha();
+    }
+  }
+  if (m > 0.5) fecha();
+  return out;
+}
+/** A meta do dia (para comparar com o que você correu), com os ritmos que valiam naquele dia. */
+export function metaDoDia(d: Data, iso: string): KmAlvo[] | null {
+  const p = planoDe(d);
+  if (!p.inicio || !p.prova) return null;
+  const s = gerarPlano(p.inicio, p.prova, p.dias).semanas.flatMap((x) => x.sessoes).find((x) => x.date === iso);
+  return s ? kmDaSessao(s.trechos, ritmosDe(d, iso)) : null;
+}
+
+// ---------- mapa ----------
+
+/** Projeção Mercator: coordenada -> pixel no zoom `z`. */
+export const paraPixel = ([lat, lon]: LatLon, z: number): [number, number] => {
+  const m = 256 * 2 ** z, s = Math.sin((lat * Math.PI) / 180);
+  return [((lon + 180) / 360) * m, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * m];
+};
+export const tileSatelite = (z: number, x: number, y: number) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
 
 /** A sessão de hoje, ou a próxima. */
 export const proximaSessao = (semanas: Semana[], hoje = localDay()) =>

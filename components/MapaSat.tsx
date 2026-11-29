@@ -3,14 +3,9 @@
 // Mapa de satélite sem biblioteca: monta os quadradinhos (projeção Mercator) e desenha o percurso por cima.
 // As imagens vêm do Esri World Imagery; dá para desligar e ficar só com o desenho.
 import { useEffect, useRef, useState } from "react";
-import type { LatLon } from "@/lib/corrida";
+import { paraPixel, tileSatelite as ESRI, type LatLon } from "@/lib/corrida";
 
 const T = 256;
-const ESRI = (z: number, x: number, y: number) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
-export const paraPixel = ([lat, lon]: LatLon, z: number): [number, number] => {
-  const m = T * 2 ** z, s = Math.sin((lat * Math.PI) / 180);
-  return [((lon + 180) / 360) * m, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * m];
-};
 export const paraLatLon = ([x, y]: [number, number], z: number): LatLon => {
   const m = T * 2 ** z;
   return [(Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / m))) * 180) / Math.PI, (x / m) * 360 - 180];

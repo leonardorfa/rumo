@@ -19,6 +19,8 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 - Emoji: só a corrida fica sem (pedido do usuário). Nas outras telas, inclusive nas comparações de peso, pode.
 - Campos de tempo são sempre separados (horas, minutos, segundos): o teclado numérico do iPhone não tem ":".
 - Comparações de peso se revezam a cada dia (`sementeDoDia`), para não repetir sempre a mesma.
+- Toda sessão do plano mostra o ritmo ideal de cada km (`kmDaSessao`, ritmos em `ritmosDe`, ajustáveis).
+- Cartão da corrida em imagem: `lib/cartao.ts` (desenho próprio, sem marca de terceiros).
 - Plano de corrida é sempre por distância (km e metros), nunca por minuto: pedido do usuário.
 - Percurso novo só com caminho mapeado e conferido sobre o satélite; nunca o contorno do terreno.
 - Corrida: contas em `lib/corrida.ts`, traçados em `lib/percursos.ts` (OpenStreetMap; o Guará II é a volta inteira pela Av. Contorno), mapa sem biblioteca em `components/MapaSat.tsx`.
