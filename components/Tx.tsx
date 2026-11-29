@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { catName, pickerGroups, type CustomCat } from "@/lib/categories";
+import { catIcon, catName, pickerGroups, type CustomCat } from "@/lib/categories";
 import { normalize, prettyName } from "@/lib/classifier";
 import { brl, dayLabel, localDay } from "@/lib/format";
 import { confirmTx, deleteTx, editManual, recategorize, setNote, splitTx, update, useData } from "@/lib/store";
 import type { Tx } from "@/lib/types";
-import { Selo, act, Button, Money, Sheet } from "./ui";
+import { act, Button, Money, Sheet } from "./ui";
 
 const parse = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
 
@@ -14,12 +14,12 @@ export function TxRow({ t, onOpen }: { t: Tx; onOpen: (t: Tx) => void }) {
   const customs = useData().config.customCats;
   return (
     <button onClick={() => onOpen(t)} className="w-full flex items-center gap-3 py-2.5 text-left">
-      <Selo nome={catName(t.category, customs)} />
+      <span className="icone-brilho text-lg" aria-hidden>{catIcon(t.category, customs)}</span>
       <span className="flex-1 min-w-0">
         <span className="block truncate text-[16px]">{prettyName(t.description)}</span>
         <span className="block text-[13px] text-ink3 truncate">
           {t.review ? <><span className="pill" style={{ ["--cor" as string]: "var(--alert)" }}>Revisar</span>{" "}</> : null}
-          {t.card ? "Cartão · " : ""}{t.manual ? "Manual · " : ""}{t.splitFrom ? "Dividido · " : ""}
+          {t.card ? "💳 " : ""}{t.manual ? "✍️ " : ""}{t.splitFrom ? "✂️ " : ""}
           {catName(t.category, customs)}{t.category === "pay_card" ? " · as compras estão em Cartão" : ""}
           {t.installment ? ` · parcela ${t.installment}` : ""}
           {t.note ? ` · ${t.note}` : ""}
@@ -66,7 +66,7 @@ export function CategoryGrid({ customs, current, onPick, only }: {
             {g.keys.map((k) => (
               <button key={k} onClick={() => onPick(k)}
                 className={`rounded-xl px-2 py-2.5 text-[13px] leading-tight flex flex-col items-center gap-1 ${current === k ? "bg-brand text-onbrand" : "bg-card"}`}>
-                <Selo nome={catName(k, customs)} tam={28} />
+                <span className="text-xl" aria-hidden>{catIcon(k, customs)}</span>
                 {catName(k, customs)}
               </button>
             ))}
@@ -83,7 +83,7 @@ export function CategorySelect({ customs, value, onChange }: { customs: CustomCa
     <select value={value} onChange={(e) => onChange(e.target.value)} className="min-w-0 flex-1">
       {pickerGroups(customs).map((g) => (
         <optgroup key={g.label} label={g.label}>
-          {g.keys.map((k) => <option key={k} value={k}>{catName(k, customs)}</option>)}
+          {g.keys.map((k) => <option key={k} value={k}>{catIcon(k, customs)} {catName(k, customs)}</option>)}
         </optgroup>
       ))}
     </select>
@@ -136,7 +136,7 @@ export function TxSheet({ tx, onClose }: { tx: Tx | null; onClose: () => void })
 
       <div className="grid grid-cols-2 gap-2 mb-4">
         {t.manual && <Button onClick={() => setModo("editar")}>Editar valor</Button>}
-        <Button className={t.manual ? "" : "col-span-2"} onClick={() => setModo("dividir")}>Dividir</Button>
+        <Button className={t.manual ? "" : "col-span-2"} onClick={() => setModo("dividir")}>✂️ Dividir</Button>
       </div>
 
       <label className="flex items-center justify-between bg-card rounded-2xl px-4 py-3 mb-4 gap-3">

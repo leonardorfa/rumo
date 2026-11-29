@@ -81,7 +81,9 @@ export const limparMarkdown = (t: string) =>
 const PEDIDO_STRAVA = [
   "As imagens são capturas de tela de uma única corrida no Strava (ou app parecido).",
   "Responda só com JSON: {\"data\":\"AAAA-MM-DD ou null\",\"distanciaKm\":número,\"tempo\":\"h:mm:ss ou mm:ss (tempo em movimento)\",",
-  "\"parciais\":[\"ritmo m:ss de cada km, em ordem, incluindo o último km incompleto\"],\"elevacaoM\":número ou null,\"fcMedia\":número ou null}.",
+  "\"tempoTotal\":\"tempo decorrido ou null\",\"hora\":\"HH:MM de início ou null\",",
+  "\"parciais\":[\"ritmo m:ss de cada km, em ordem, incluindo o último km incompleto\"],\"elevacaoParciais\":[subida ou descida em metros de cada km],",
+  "\"elevacaoM\":número ou null,\"calorias\":número ou null,\"fcMedia\":número ou null,\"fcMax\":número ou null,\"cadencia\":passos por minuto ou null}.",
   "Não invente: o que não aparecer na imagem vira null (ou lista vazia). Se houver tabela de parciais, copie linha a linha.",
 ].join(" ");
 

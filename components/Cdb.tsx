@@ -210,7 +210,7 @@ export default function Cdb() {
             <span className="block text-[13px] text-ink3">{ultimoCdi ? `CDI atualizado até ${dataBR(ultimoCdi).slice(0, 5)}${cdiOk ? "" : ". Faz dias que não chega taxa nova: usando a última."}` : "Ainda não buscou: abra o app com internet."}</span>
             {ult && <span className={`block text-[12px] ${ult.ok ? "text-ink3" : "text-alert"}`}>Última busca {new Date(ult.t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}: {ult.msg}</span>}
           </span>
-          <span className={cdiOk ? "text-ok" : "text-alert"}>{cdiOk ? "✓" : "!"}</span>
+          <span className={cdiOk ? "text-ok" : "text-alert"}>{cdiOk ? "✓" : "⚠︎"}</span>
         </div>
         <button className="w-full text-left py-3 border-t border-line text-link font-semibold" disabled={buscando} onClick={async () => { setBuscando(true); const r = await refreshCdi(true); setBuscando(false); toast(r.msg); }}>{buscando ? "Buscando…" : "Buscar o CDI agora"}</button>
       </div>

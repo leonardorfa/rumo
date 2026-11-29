@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { catName, pickerGroups } from "@/lib/categories";
+import { catIcon, catName, pickerGroups } from "@/lib/categories";
 import { brl, localDay, monthName } from "@/lib/format";
 import { typeOf } from "@/lib/categories";
 import { addManual, addParcelamento, fatherBalance, getData, monthKey, update, useData } from "@/lib/store";
-import { Selo, Button, Money, Segmented, Sheet, toast } from "./ui";
+import { Button, Money, Segmented, Sheet, toast } from "./ui";
 import { VozSheet } from "./Voz";
 import { NovoReceber } from "./Receber";
 
@@ -47,7 +47,7 @@ export default function NewTx({ open, onClose }: { open: boolean; onClose: () =>
     <Sheet open={open} onClose={onClose} title="Novo lançamento">
       <button onClick={() => setVoz(true)}
         className="w-full mb-3 h-12 rounded-xl bg-meu text-white font-semibold flex items-center justify-center gap-2">
-        Lançar falando
+        <span aria-hidden>🎤</span> Lançar falando
       </button>
       {voz && <VozSheet onClose={() => { setVoz(false); onClose(); }} />}
       <Segmented value={dir} onChange={(v) => { setDir(v); setCat(""); }}
@@ -80,7 +80,7 @@ export default function NewTx({ open, onClose }: { open: boolean; onClose: () =>
             {g.keys.map((k) => (
               <button key={k} onClick={() => setCat(k)}
                 className={`rounded-xl px-2 py-2.5 text-[13px] leading-tight flex flex-col items-center gap-1 ${cat === k ? "bg-brand text-onbrand" : "bg-card"}`}>
-                <Selo nome={catName(k, customs)} tam={28} />
+                <span className="text-xl" aria-hidden>{catIcon(k, customs)}</span>
                 {catName(k, customs)}
               </button>
             ))}

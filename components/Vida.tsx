@@ -60,7 +60,7 @@ export default function Vida() {
       ))}
 
       <Button tone="primary" className="w-full mt-4" onClick={() => setForm("novo")}>+ Nova meta</Button>
-      <Button className="w-full mt-2" onClick={() => setIa(true)}>Perguntar à IA (Gemini)</Button>
+      <Button className="w-full mt-2" onClick={() => setIa(true)}>✨ Perguntar à IA (Gemini)</Button>
       <Button className="w-full mt-2" onClick={async () => {
         const txt = buildResumo(d);
         try { await navigator.clipboard.writeText(txt); toast("Resumo copiado: cole na sua IA e faça a pergunta"); }
@@ -89,7 +89,7 @@ function GoalCard({ g, onEdit, onPeso, onValor }: { g: Goal; onEdit: () => void;
   return (
     <>
       <Section action={<button onClick={onEdit} className="text-link text-[15px] font-semibold">Editar</button>}>
-        {g.title}
+        <span aria-hidden>{g.icon}</span> {g.title}
       </Section>
       <Card>
         <div className="flex items-center justify-between gap-3">
@@ -111,7 +111,7 @@ function GoalCard({ g, onEdit, onPeso, onValor }: { g: Goal; onEdit: () => void;
         {g.kind === "net" && <Partes />}
         {!s.batida && g.kind !== "net" && g.deadline > hoje && (
           <div className={`mt-2 text-[14px] ${s.naFrente ? "text-ok" : "text-alert"}`}>
-            {s.naFrente ? "✓ No ritmo" : "Atrasado"}: pelo prazo você deveria estar em {fmtG(g, s.esperado)}.
+            {s.naFrente ? "✓ No ritmo" : "⚠︎ Atrasado"}: pelo prazo você deveria estar em {fmtG(g, s.esperado)}.
             {" "}Precisa de {num(Math.abs(s.porSemana), 2)} {g.unit}/semana.
           </div>
         )}
@@ -274,6 +274,7 @@ function GoalForm({ g, onClose }: { g: Goal | null; onClose: () => void }) {
   const f = fitOf(d);
   const [tipo, setTipo] = useState<Goal["kind"]>(g?.kind ?? "net");
   const [titulo, setTitulo] = useState(g?.title ?? "");
+  const [icone, setIcone] = useState(g?.icon ?? "🎯");
   const [unid, setUnid] = useState(g?.unit ?? "");
   const [ini, setIni] = useState(g ? String(g.start).replace(".", ",") : "");
   const [alvo, setAlvo] = useState(g ? String(g.target).replace(".", ",") : "");
@@ -293,7 +294,9 @@ function GoalForm({ g, onClose }: { g: Goal | null; onClose: () => void }) {
       <p className="text-[13px] text-ink3 px-1 mt-2 mb-3">
         {tipo === "net" ? "Acompanha o seu “meu dinheiro” sozinho." : tipo === "weight" ? "Acompanha o peso que você registra na aba Treino." : "Um número que você atualiza (páginas, cursos, horas…)."}
       </p>
-      <div className="mb-3">
+      <div className="grid grid-cols-[72px_1fr] gap-2 mb-3">
+        <label className="block"><span className="block text-[13px] text-ink3 px-1 mb-1">Ícone</span>
+          <input value={icone} onChange={(e) => setIcone(e.target.value)} className="text-center text-[22px]" maxLength={4} /></label>
         <label className="block min-w-0"><span className="block text-[13px] text-ink3 px-1 mb-1">Nome da meta</span>
           <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder={tipo === "net" ? "R$ 500 mil aos 25" : tipo === "weight" ? "Chegar a 70 kg" : "Ler 12 livros"} /></label>
       </div>
@@ -328,7 +331,7 @@ function GoalForm({ g, onClose }: { g: Goal | null; onClose: () => void }) {
         <Button tone="primary" className="flex-[2]" disabled={!ok} onClick={() => {
           const r = parse(ret);
           act(`Meta “${titulo.trim()}” salva`, (dd) => saveGoal(dd, {
-            id: g?.id ?? "", title: titulo.trim(), icon: "", kind: tipo, unit: unidade, start: inicial, startDate: desde, target: a, deadline: prazo,
+            id: g?.id ?? "", title: titulo.trim(), icon: icone || "🎯", kind: tipo, unit: unidade, start: inicial, startDate: desde, target: a, deadline: prazo,
             ...(g?.log ? { log: g.log } : {}), ...(tipo === "net" && ret !== "" && Number.isFinite(r) ? { returnPct: r } : {}),
           }));
           onClose();

@@ -180,7 +180,7 @@ export function PesoResumo() {
       <Section>Peso levantado</Section>
       <div className="flex flex-col gap-3">
         <Equivalencia titulo="Esta semana" kg={p.semana} />
-        <Equivalencia titulo="Total, desde o começo" kg={p.total} />
+        <Equivalencia titulo="Total, desde o começo" kg={p.total} vez={3} />
       </div>
     </>
   );
@@ -196,7 +196,7 @@ export function PesoLevantado() {
       <Section>Peso total levantado</Section>
       <div className="flex flex-col gap-3">
         <Equivalencia titulo="Esta semana" kg={p.semana} />
-        <Equivalencia titulo="Total, desde o começo" kg={p.total} />
+        <Equivalencia titulo="Total, desde o começo" kg={p.total} vez={3} />
         <Card>
           <div className="divide-y divide-line">
             {linhas.map(([n, v]) => (

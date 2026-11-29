@@ -134,7 +134,7 @@ function Hoje({ onCorrida }: { onCorrida: () => void }) {
         </div>
         <div className="flex justify-between text-[14px] mt-3">
           <span>{ws.previstos ? <><b>{ws.feitos}</b> de {ws.previstos} treinos</> : "Defina seus dias na aba Plano"}</span>
-          {ws.seguidas > 0 && <span className="text-ok">{ws.seguidas} semana{ws.seguidas === 1 ? "" : "s"} seguida{ws.seguidas === 1 ? "" : "s"}</span>}
+          {ws.seguidas > 0 && <span className="text-ok">🔥 {ws.seguidas} semana{ws.seguidas === 1 ? "" : "s"} seguida{ws.seguidas === 1 ? "" : "s"}</span>}
         </div>
       </Card>
 
@@ -181,7 +181,7 @@ function Hoje({ onCorrida }: { onCorrida: () => void }) {
                     <span className="block truncate">{WEEKDAYS[new Date(w.date + "T12:00:00").getDay()].slice(0, 3)} {dataBR(w.date).slice(0, 5)}{r ? ` · ${r.name}` : w.nome ? ` · ${w.nome}` : ""}</span>
                     <span className="block text-[12px] text-ink3 truncate">{[...new Set(w.sets.map((s) => s.ex))].join(", ")}</span>
                   </span>
-                  {rec.length > 0 && <span className="text-[12px] text-ok font-semibold shrink-0">{rec.length} recorde{rec.length === 1 ? "" : "s"}</span>}
+                  {rec.length > 0 && <span className="text-[12px] text-ok font-semibold shrink-0">🏆 {rec.length}</span>}
                   <span className="text-ink3 text-xl" aria-hidden>›</span>
                 </button>
               );
@@ -281,7 +281,7 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
     const cardio: Cardio | undefined = Number.isFinite(min) && min > 0 ? { tipo: cTipo.trim() || "Cardio", min } : undefined;
     const novo: Workout = { id: w?.id ?? "", date: data, routineId: rotId || undefined, note: nota.trim() || undefined, cardio, sets, pend, ...(w?.nome && !rotId ? { nome: w.nome } : {}) };
     let recs: string[] = [];
-    act(() => (recs.length ? `Recorde: ${recs.join(", ")}` : "Treino salvo"), (dd) => {
+    act(() => (recs.length ? `🏆 Recorde: ${recs.join(", ")}` : "Treino salvo"), (dd) => {
       const out = saveWorkout(dd, novo);
       const salvo = fitOf(out).workouts.find((x) => (w ? x.id === w.id : x.date === data && x.sets.length === sets.length && x.sets[0]?.ex === sets[0]?.ex)) ?? novo;
       recs = recordsOf(out, salvo);
@@ -371,7 +371,7 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
         <div className="card p-3 mb-3 text-center">
           <div className="text-[13px] text-ink2">Peso levantado neste treino</div>
           <div className="num text-[22px] font-bold">{fmtPeso(kgTreino)}</div>
-          <LinhaEquivalencia kg={kgTreino} className="text-[14px]" />
+          <LinhaEquivalencia dia={data} kg={kgTreino} className="text-[14px]" />
         </div>
       )}
       <div className="sticky bottom-0 bg-bg pt-2 pb-1 flex gap-2">

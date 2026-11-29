@@ -260,9 +260,9 @@ export function FatherChart({ data }: { data: { label: string; value: number }[]
 }
 
 /** Linha simples com linha de meta opcional. `dom` ajusta o eixo ao que importa (peso não começa em zero). */
-export function TrendChart({ data, goal, name, fmt, goalLabel, dom }: {
+export function TrendChart({ data, goal, name, fmt, goalLabel, dom, eixo }: {
   data: { label: string; value: number | null; extra?: number | null }[]; goal?: number; name: string; fmt?: (v: number) => string;
-  goalLabel?: string; dom?: [number | "auto", number | "auto"];
+  goalLabel?: string; dom?: [number | "auto", number | "auto"]; eixo?: (v: number) => string;
 }) {
   const hidden = useContext(HideCtx);
   const f = fmt ?? ((v: number) => String(v));
@@ -276,7 +276,7 @@ export function TrendChart({ data, goal, name, fmt, goalLabel, dom }: {
           <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 5" />
           <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={28} />
           <YAxis domain={dom ?? [Math.floor(lo - pad), Math.ceil(hi + pad)]} tick={hidden ? false : axis} tickLine={false} axisLine={false}
-            width={hidden ? 4 : 46} tickFormatter={(v: number) => (Math.abs(v) >= 1000 ? short(v) : String(v))} />
+            width={hidden ? 4 : 46} tickFormatter={eixo ?? ((v: number) => (Math.abs(v) >= 1000 ? short(v) : String(v)))} />
           {!hidden && <Tooltip {...tip} formatter={(v: number, k) => [f(v), k === "extra" ? "Plano" : name]} />}
           {goal !== undefined && (
             <ReferenceLine y={goal} stroke="var(--meta)" strokeWidth={2} strokeDasharray="6 4"

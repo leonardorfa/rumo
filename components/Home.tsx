@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { catName } from "@/lib/categories";
+import { catIcon, catName } from "@/lib/categories";
 import { brl, brl0, daysInMonth, monthName, shiftMonth } from "@/lib/format";
 import { computeScenarios } from "@/lib/projections";
 import { typeOf } from "@/lib/categories";
@@ -19,7 +19,7 @@ import { noLucroAlvo, posicao } from "@/lib/cripto";
 import { TxList, TxRow, TxSheet } from "./Tx";
 import Revisar from "./Revisar";
 import { ReceberCard } from "./Receber";
-import { Selo, act, Button, Card, Icons, Money, MonthSwitcher, Progress, Section, Segmented, Sheet, Tilt, toast } from "./ui";
+import { act, Button, Card, Icons, Money, MonthSwitcher, Progress, Section, Segmented, Sheet, Tilt, toast } from "./ui";
 
 export default function Home({ month, setMonth, hidden, setHidden, goExtrato, goMeta, goCdb, goPai }: {
   month: string; setMonth: (m: string) => void; hidden: boolean; setHidden: (h: boolean) => void;
@@ -61,10 +61,10 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
 
   // Top 5 categorias + "Outros", para as barras e a rosca.
   const cats: CatDatum[] = useMemo(() => {
-    const all = byCategory(monthTxs).map((c) => ({ key: c.key, name: catName(c.key, customs), icon: catName(c.key, customs).slice(0, 3), value: Math.round(c.value) }));
+    const all = byCategory(monthTxs).map((c) => ({ key: c.key, name: catName(c.key, customs), icon: catIcon(c.key, customs), value: Math.round(c.value) }));
     if (all.length <= 6) return all;
     const rest = all.slice(5).reduce((s, c) => s + c.value, 0);
-    return [...all.slice(0, 5), { key: "__outros", name: "Outros", icon: "...", value: Math.round(rest) }];
+    return [...all.slice(0, 5), { key: "__outros", name: "Outros", icon: "•••", value: Math.round(rest) }];
   }, [monthTxs, customs]);
 
   const tabela = useMemo(() => categoryTable(d.txs, month), [d.txs, month]);
@@ -87,13 +87,14 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
       {/* Saudação e saldo, centralizados, como na referência */}
       <header className="flex items-center justify-between pt-4 pb-3">
         <h1 className="text-[26px] font-extrabold leading-tight">
-          Bem-vindo de volta,<br />{d.config.prefs.name || "você"}!
+          Bem-vindo de volta,<br />{d.config.prefs.name || "você"}! <span aria-hidden>👋</span>
         </h1>
         <span className="w-11 h-11 shrink-0 rounded-full bg-brand text-onbrand grid place-items-center font-bold">{(d.config.prefs.name || "?").slice(0, 2).toUpperCase()}</span>
       </header>
 
       {d.txs.length > 0 && alteracoes > 0 && (backupDias === null || backupDias >= d.config.prefs.backupDays || alteracoes >= 10) && (
         <Card className="mb-3 flex items-center gap-3 !py-3">
+          <span className="text-xl" aria-hidden>💾</span>
           <span className="flex-1 text-[14px]">
             <span className="block font-semibold">{backupDias === null ? "Você nunca salvou backup" : `Último backup há ${backupDias} dia${backupDias === 1 ? "" : "s"}`}</span>
             <span className="block text-ink3">{alteracoes} alteraç{alteracoes === 1 ? "ão" : "ões"} ainda fora do backup.</span>
@@ -113,7 +114,7 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
         <div className="text-[13px] text-white/70">
           {staleDays === null ? "Importe um extrato para começar"
             : `Saldo do extrato de ${new Date(d.config.balanceDate + "T12:00:00").toLocaleDateString("pt-BR")}`}
-          {staleDays !== null && staleDays > 7 ? " !" : ""}
+          {staleDays !== null && staleDays > 7 ? " ⚠︎" : ""}
         </div>
 
         {/* A barra do dinheiro: seu, do pai e a receber, nas cores que você escolher */}
@@ -172,7 +173,7 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
 
       {pendentes.length > 0 && (
         <Card className="mt-3 flex items-center gap-3" onClick={goPai}>
-          <Selo nome="Pai" tam={40} />
+          <span className="w-10 h-10 rounded-full bg-fill grid place-items-center text-lg" aria-hidden>👨</span>
           <span className="flex-1 text-[14px]">
             <span className="block font-semibold">{pendentes.length} lançamento{pendentes.length === 1 ? "" : "s"} do seu pai fora do crédito dele</span>
             <span className="block text-ink3">Enquanto não entrarem, o que ele te deve (ou você guarda dele) não aparece no total. Toque para acertar.</span>
@@ -202,7 +203,7 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
         <div className="mt-2"><Progress value={spent} max={teto} /></div>
         <div className={`text-[13px] mt-2 ${spent > teto ? "text-alert font-medium" : "text-ink2"}`}>
           {spent > teto
-            ? <>Passou do teto em <Money v={spent - teto} /></>
+            ? <>⚠︎ Passou do teto em <Money v={spent - teto} /></>
             : isNow
               ? <>Sobram <Money v={teto - spent} /> do teto · {daysLeft} dia{daysLeft === 1 ? "" : "s"} até o fim do mês</>
               : <>Ficou <Money v={teto - spent} /> abaixo do teto</>}
@@ -224,7 +225,7 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
                 : "Cabe no teto e na conta."}
           </div>
           {staleDays !== null && staleDays > 7 && (
-            <div className="text-[13px] text-alert mt-1">O último extrato é de {staleDays} dias atrás: importe o novo para esse número valer.</div>
+            <div className="text-[13px] text-alert mt-1">⚠︎ O último extrato é de {staleDays} dias atrás: importe o novo para esse número valer.</div>
           )}
         </Card>
       )}
@@ -259,7 +260,7 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
 
       {noLucroAlvo(d).length > 0 && (
         <Card className="mt-3 flex items-center gap-3" onClick={goCdb}>
-          <Selo nome="Meta" tam={40} />
+          <span className="w-10 h-10 rounded-full bg-fill grid place-items-center text-lg" aria-hidden>🎯</span>
           <span className="flex-1">
             <span className="block font-semibold">Meta de lucro batida</span>
             <span className="block text-[13px] text-ink3">{noLucroAlvo(d).map((c) => `${c.symbol} ${posicao(c).pct.toLocaleString("pt-BR")}%`).join(" · ")}</span>
@@ -277,7 +278,7 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
               <div key={e.id} className="mb-2">
                 <div className="flex justify-between text-[14px] mb-1">
                   <span>{e.label}</span>
-                  <span className={pct >= 100 ? "text-alert font-semibold" : "text-ink2"}>{pct >= 100 ? "! " : ""}{pct}%</span>
+                  <span className={pct >= 100 ? "text-alert font-semibold" : "text-ink2"}>{pct >= 100 ? "⚠︎ " : ""}{pct}%</span>
                 </div>
                 <Progress value={e.spent} max={e.budget} />
               </div>
@@ -292,7 +293,7 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
           <Section action={<Segmented value={grafico} onChange={mudaGrafico} options={[{ value: "2d", label: "Barras" }, { value: "3d", label: "3D" }]} />}>Gasto por categoria</Section>
           <Card>
             {grafico === "3d"
-              ? <Bars3D name="Gasto por categoria" fmt={brl0} explica="Gasto do dia a dia no mês: cada barra é uma categoria (o começo do nome embaixo) e a altura é quanto você gastou nela." data={cats.map((c) => ({ label: c.icon, nome: c.name, value: c.value }))} />
+              ? <Bars3D name="Gasto por categoria" fmt={brl0} explica="Gasto do dia a dia no mês: cada barra é uma categoria (o ícone embaixo) e a altura é quanto você gastou nela." data={cats.map((c) => ({ label: c.icon, nome: c.name, value: c.value }))} />
               : <CategoryBars data={cats} onSelect={abrirCat} />}
             <CatRows rows={tabela.slice(0, 5)} customs={customs} hidden={hidden} onOpen={setCat} />
             {tabela.length > 5 && (
@@ -321,7 +322,7 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
 
       {review > 0 && (
         <Card className="mt-3 flex items-center gap-3" onClick={() => setRevisar(true)}>
-          <Selo nome="?" tam={40} />
+          <span className="w-10 h-10 rounded-full bg-fill grid place-items-center text-lg" aria-hidden>❔</span>
           <span className="flex-1">
             <span className="block font-semibold">{review} para revisar</span>
             <span className="block text-[13px] text-ink3">Uma por vez, arrastando. O app aprende.</span>
@@ -382,7 +383,7 @@ function CatRows({ rows, customs, hidden, onOpen }: {
         const diff = c.prev ? Math.round(((c.value - c.prev) / c.prev) * 100) : null;
         return (
           <button key={c.key} onClick={() => onOpen(c.key)} className="w-full flex items-center gap-3 py-2.5 text-left">
-            <Selo nome={catName(c.key, customs)} />
+            <span className="w-9 h-9 shrink-0 rounded-full bg-fill grid place-items-center" aria-hidden>{catIcon(c.key, customs)}</span>
             <span className="flex-1 min-w-0">
               <span className="block truncate">{catName(c.key, customs)}</span>
               <span className={`block text-[12px] ${diff !== null && diff > 0 ? "text-alert" : "text-ink3"}`}>

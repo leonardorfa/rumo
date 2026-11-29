@@ -16,7 +16,9 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 - Nomes de exercício nunca se juntam sozinhos: juntar exige ação explícita. Renomear dentro de um treino muda só aquele treino por padrão.
 - Série de aquecimento (`aq`) não conta como série válida (semana, recorde, evolução); use `validas()`.
 - Abdômen foi retirado a pedido do usuário. Não recriar.
-- Não usar emoji no aplicativo (pedido do usuário): usar texto, `Selo` ou desenho em SVG.
+- Emoji: só a corrida fica sem (pedido do usuário). Nas outras telas, inclusive nas comparações de peso, pode.
+- Campos de tempo são sempre separados (horas, minutos, segundos): o teclado numérico do iPhone não tem ":".
+- Comparações de peso se revezam a cada dia (`sementeDoDia`), para não repetir sempre a mesma.
 - Plano de corrida é sempre por distância (km e metros), nunca por minuto: pedido do usuário.
 - Percurso novo só com caminho mapeado e conferido sobre o satélite; nunca o contorno do terreno.
 - Corrida: contas em `lib/corrida.ts`, traçados em `lib/percursos.ts` (OpenStreetMap; o Guará II é a volta inteira pela Av. Contorno), mapa sem biblioteca em `components/MapaSat.tsx`.
@@ -34,6 +36,8 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 
 | Data | O que quebrou | Causa | Teste (em `checks/selfcheck.ts`) |
 |---|---|---|---|
+| 2026-11-29 | Não dava para digitar os segundos do tempo da corrida no iPhone | O tempo era um campo só ("25:30") com teclado numérico, que não tem dois-pontos | "o tempo tem campo próprio de segundos", "nenhum campo de corrida pede dois-pontos", "cada km tem minutos e segundos" |
+| 2026-11-29 | Os emojis das comparações de peso e das outras telas sumiram | O pedido era tirar emoji só da corrida e foi aplicado no app todo | "toda comparação de peso tem desenho", "corrida sem emoji" |
 | 2026-11-29 | Percursos de corrida cortavam mato, beira d'água e trilho do metrô; Águas Claras cruzava o próprio caminho | Os traçados eram o contorno do terreno no mapa (ou o contorno externo de toda a malha), não uma pista | "o traçado segue as curvas da pista", "parques sem pista mapeada ficam de fora", "volta precisa fechar" |
 | 2026-11-29 | No computador, a lista aberta dos menus ficava em branco no tema escuro (só a opção sob o mouse aparecia) | As opções herdavam texto claro e o fundo translúcido `--fill`, que a lista nativa pinta como claro | "a lista dos menus tem fundo e texto do tema", "--card é cor sólida em todos os temas" |
 | 2026-11-29 | Renomear um exercício num treino antigo mudava todos; criar um exercício forçava juntar com um parecido | O lápis do treino renomeava o histórico inteiro, nome já existente juntava sem confirmar e o botão de criar sumia quando havia parecido | "nome de outro exercício não junta sem confirmar", "dentro de um treino o padrão é trocar só nele", "criar exercício não pergunta para juntar nem esconde o botão Criar" |

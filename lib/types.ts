@@ -129,7 +129,7 @@ export interface Goal {
 }
 
 /** Uma coisa para comparar com o peso levantado. */
-export interface Coisa { nome: string; plural: string; kg: number }
+export interface Coisa { nome: string; plural: string; emoji: string; kg: number }
 export interface Agua {
   metaMl: number; // por dia
   horarios: string[]; // "12:00": a meta do dia é dividida igual entre eles (lembretes)
@@ -169,10 +169,17 @@ export interface Corrida {
   date: string;
   km: number;
   seg: number; // tempo em movimento, em segundos
-  parciais?: number[]; // ritmo (segundos por km) de cada km; o último pode ser um km incompleto
+  parciais?: number[]; // ritmo (segundos por km) de cada km; o último pode ser um km incompleto; 0 = não anotado
+  elevKm?: number[]; // subida (+) ou descida (−) de cada km, m
   percursoId?: string;
   elev?: number; // ganho de elevação, m
   fc?: number; // batimentos médios
+  fcMax?: number;
+  segTotal?: number; // tempo total, contando as paradas
+  kcal?: number;
+  cad?: number; // cadência média, passos por minuto
+  hora?: string; // "06:30"
+  esforco?: number; // de 1 (muito leve) a 10 (no limite)
   nota?: string;
 }
 export interface PlanoCorrida {

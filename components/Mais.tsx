@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CATEGORIES, KINDS, catName, pickerGroups } from "@/lib/categories";
+import { CATEGORIES, KINDS, catIcon, catName, pickerGroups } from "@/lib/categories";
 import { etapaPdf, LeituraDemorou, NeedsPassword, pdfToText } from "@/lib/pdf";
 import { parseInvoiceText, type ParsedInvoice } from "@/lib/invoice";
 import { faceIdSupported, hashPin, registerFaceId } from "@/lib/lock";
@@ -16,7 +16,7 @@ import { exportCsv, restoreFile, saveBackup } from "@/lib/backup";
 import { brl, localDay } from "@/lib/format";
 import { CHAVE_ABERTURA } from "./Abertura";
 import { CoresSheet } from "./Cores";
-import { Selo, Button, Card, FilePick, Money, Section, Segmented, Sheet, Title, toast } from "./ui";
+import { Button, Card, FilePick, Money, Section, Segmented, Sheet, Title, toast } from "./ui";
 
 const PW_KEY = "pdf-password";
 
@@ -113,7 +113,7 @@ export default function Mais({ goReview, goCdb }: { goReview: () => void; goCdb:
       <Section>Backup</Section>
       <Card>
         <p className={days === null || days > d.config.prefs.backupDays ? "text-alert mb-3" : "text-ink2 mb-3"}>
-          {days === null ? "Você nunca salvou um backup. " : `Último backup há ${days} dia${days === 1 ? "" : "s"}. `}
+          {days === null ? "⚠︎ Você nunca salvou um backup. " : `Último backup há ${days} dia${days === 1 ? "" : "s"}. `}
           Os dados vivem só neste iPhone: se apagar o app, somem. Salve no iCloud Drive ou OneDrive.
         </p>
         <p className="text-[13px] text-ink3 mb-3">
@@ -206,7 +206,7 @@ export default function Mais({ goReview, goCdb }: { goReview: () => void; goCdb:
                 <span className="block truncate">{r.pattern}</span>
                 <span className="block text-[13px] text-ink3">{r.sign > 0 ? "entrada" : r.sign < 0 ? "saída" : "entrada ou saída"}</span>
               </span>
-              <span className="text-[13px] text-ink2 shrink-0">{catName(r.category, d.config.customCats)}</span>
+              <span className="text-[13px] text-ink2 shrink-0">{catIcon(r.category, d.config.customCats)} {catName(r.category, d.config.customCats)}</span>
             </button>
           ))}
         </div>
@@ -639,7 +639,7 @@ Se repetir, use “Colar texto do extrato”.`);
               )}
               {parsed.total !== null && Math.abs(totalLido - parsed.total) > 1 && (
                 <p className="text-[13px] text-alert mt-2">
-                  A soma não bate com o total. Tire o que não for compra antes de salvar.
+                  ⚠︎ A soma não bate com o total. Tire o que não for compra antes de salvar.
                 </p>
               )}
             </div>
@@ -750,7 +750,7 @@ function Categories() {
       <p className="text-ink2 mb-3 text-[15px]">
         Toque em “Nova categoria” para criar a sua. As de fábrica não podem ser apagadas.
       </p>
-      <Button tone="primary" className="w-full mb-4" onClick={() => setEdit({ name: "", icon: "", prefix: "var_" })}>
+      <Button tone="primary" className="w-full mb-4" onClick={() => setEdit({ name: "", icon: "🏷️", prefix: "var_" })}>
         + Nova categoria
       </Button>
 
@@ -763,7 +763,7 @@ function Categories() {
               return (
                 <button key={k} disabled={!mine} onClick={() => mine && setEdit({ key: k, name: mine.name, icon: mine.icon, prefix: "" })}
                   className={`w-full flex items-center gap-3 py-2.5 text-left ${i ? "border-t border-line" : ""}`}>
-                  <Selo nome={catName(k, customs)} tam={28} />
+                  <span className="text-xl" aria-hidden>{catIcon(k, customs)}</span>
                   <span className="flex-1">{catName(k, customs)}</span>
                   <span className="text-[13px] text-ink3">{mine ? "sua ›" : ""}</span>
                 </button>
@@ -779,6 +779,10 @@ function Categories() {
             <span className="block text-[13px] text-ink3 px-1 mb-1">Nome</span>
             <input autoFocus value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="Ex.: Uber do trabalho" />
           </label>
+          <label className="block mb-3">
+            <span className="block text-[13px] text-ink3 px-1 mb-1">Emoji</span>
+            <input value={edit.icon} onChange={(e) => setEdit({ ...edit, icon: e.target.value.slice(0, 3) })} className="!w-24 text-[22px]" />
+          </label>
           {!edit.key && (
             <div className="mb-4">
               <span className="block text-[13px] text-ink3 px-1 mb-1">Tipo</span>
@@ -789,8 +793,8 @@ function Categories() {
           <Button tone="primary" className="w-full" disabled={!edit.name.trim()}
             onClick={() => {
               update((dd) => edit.key
-                ? editCategory(dd, edit.key, edit.name.trim(), edit.icon)
-                : addCategory(dd, edit.prefix, edit.name.trim(), edit.icon));
+                ? editCategory(dd, edit.key, edit.name.trim(), edit.icon || "🏷️")
+                : addCategory(dd, edit.prefix, edit.name.trim(), edit.icon || "🏷️"));
               toast("Categoria salva");
               setEdit(null);
             }}>

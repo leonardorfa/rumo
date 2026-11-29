@@ -22,6 +22,22 @@ export function parseTempo(v: string): number {
   if (n.slice(1).some((x) => x >= 60)) return NaN;
   return Math.round(n.reduce((a, x) => a * 60 + x, 0));
 }
+/** Campos separados (horas, minutos, segundos) -> segundos. NaN se vazio ou impossível. */
+export function juntaTempo(h: string, m: string, s: string): number {
+  const v = [h, m, s].map((x) => x.trim());
+  if (v.every((x) => !x) || v.some((x) => x && !/^\d+$/.test(x))) return NaN;
+  const [hh, mm, ss] = v.map(Number);
+  if (ss >= 60 || (v[0] && mm >= 60)) return NaN;
+  return hh * 3600 + mm * 60 + ss;
+}
+export function separaTempo(seg?: number) {
+  if (!seg) return { h: "", m: "", s: "" };
+  const t = Math.round(seg), h = Math.floor(t / 3600);
+  return { h: h ? String(h) : "", m: String(Math.floor((t % 3600) / 60)), s: String(t % 60).padStart(2, "0") };
+}
+/** Estimativa de tempo em outra distância (fórmula de Riegel). */
+export const previsao = (c: { km: number; seg: number }, km: number) => c.seg * (km / c.km) ** 1.06;
+
 export function fmtTempo(seg: number): string {
   const s = Math.round(seg), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = String(s % 60).padStart(2, "0");
   return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
@@ -31,17 +47,20 @@ export const fmtKm = (km: number) => `${km.toLocaleString("pt-BR", { maximumFrac
 export const pace = (c: { km: number; seg: number }) => c.seg / c.km;
 
 export interface Parcial { n: number; km: number; pace: number; seg: number; acum: number; estimado: boolean }
-/** Quanto foi cada km. Sem parciais anotadas, divide o tempo por igual (marcado como estimado). */
+/** Quanto foi cada km. O que não foi anotado divide o tempo que sobrou (marcado como estimado). */
 export function parciais(c: Corrida): Parcial[] {
   const n = Math.ceil(c.km - 0.005);
-  const reais = c.parciais?.length === n ? c.parciais : null;
+  const dadas = c.parciais?.length === n ? c.parciais : [];
+  const tam = Array.from({ length: n }, (_, i) => r2(i < n - 1 ? 1 : c.km - (n - 1)));
+  const sabido = tam.reduce((a, km, i) => a + (dadas[i] > 0 ? dadas[i] * km : 0), 0);
+  const faltaKm = tam.reduce((a, km, i) => a + (dadas[i] > 0 ? 0 : km), 0);
+  const resto = faltaKm > 0 && c.seg > sabido ? (c.seg - sabido) / faltaKm : pace(c);
   let acum = 0;
-  return Array.from({ length: n }, (_, i) => {
-    const km = r2(i < n - 1 ? 1 : c.km - (n - 1));
-    const p = reais ? reais[i] : pace(c);
+  return tam.map((km, i) => {
+    const p = dadas[i] > 0 ? dadas[i] : resto;
     const seg = p * km;
     acum += seg;
-    return { n: i + 1, km, pace: p, seg, acum, estimado: !reais };
+    return { n: i + 1, km, pace: p, seg, acum, estimado: !(dadas[i] > 0) };
   });
 }
 
@@ -54,7 +73,8 @@ export function saveCorrida(d: Data, c: Corrida): Data {
   const todas = corridasOf(d);
   const id = c.id || `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const novo: Corrida = { ...c, id, km: r2(c.km), seg: Math.round(c.seg) };
-  if (!novo.parciais?.length) delete novo.parciais;
+  if (!novo.parciais?.some((p) => p > 0)) delete novo.parciais;
+  if (!novo.elevKm?.some((e) => e !== 0)) delete novo.elevKm;
   return setFit(d, { corridas: (todas.some((x) => x.id === id) ? todas.map((x) => (x.id === id ? novo : x)) : [...todas, novo]).sort((a, b) => (a.date < b.date ? -1 : 1)) });
 }
 export const deleteCorrida = (d: Data, id: string): Data => setFit(d, { corridas: corridasOf(d).filter((c) => c.id !== id) });
@@ -71,6 +91,12 @@ export function resumoCorridas(d: Data, hoje = localDay()) {
     total: soma(cs),
     maior: Math.max(0, ...cs.map((c) => c.km)),
     melhorPace: longas.length ? Math.min(...longas.map(pace)) : null,
+    tempo: cs.reduce((a, c) => a + c.seg, 0),
+    paceGeral: cs.length ? cs.reduce((a, c) => a + c.seg, 0) / cs.reduce((a, c) => a + c.km, 0) : null,
+    // o km inteiro mais rápido que você anotou
+    melhorKm: cs.flatMap((c) => parciais(c).filter((x) => !x.estimado && x.km >= 1).map((x) => x.pace)).reduce<number | null>((a, p) => (a === null || p < a ? p : a), null),
+    subida: Math.round(cs.reduce((a, c) => a + (c.elev ?? 0), 0)),
+    kcal: Math.round(cs.reduce((a, c) => a + (c.kcal ?? 0), 0)),
   };
 }
 
@@ -231,23 +257,33 @@ export function avisosCorrida(d: Data, dias: number[] = planoDe(d).dias ?? [0, 3
 
 // ---------- prints do Strava ----------
 
-export interface LeituraStrava { date?: string; km?: number; seg?: number; parciais?: number[]; elev?: number; fc?: number; alertas: string[] }
+export type LeituraStrava = Partial<Omit<Corrida, "id" | "percursoId" | "nota">> & { alertas: string[] };
 
 /** Confere o JSON que a IA tirou das imagens: nada fora do possível entra, e o que não fecha vira aviso. */
 export function conferirStrava(bruto: unknown, hoje = localDay()): LeituraStrava {
   const j = (bruto && typeof bruto === "object" ? bruto : {}) as Record<string, unknown>;
   const num = (v: unknown, min: number, max: number) => (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : undefined);
+  const tempo = (v: unknown) => { const s = typeof v === "string" ? parseTempo(v) : NaN; return s >= 30 && s <= 86400 ? s : undefined; };
   const out: LeituraStrava = { alertas: [] };
-  out.km = num(j.distanciaKm, 0.1, 100);
-  const seg = typeof j.tempo === "string" ? parseTempo(j.tempo) : NaN;
-  if (seg >= 30 && seg <= 86400) out.seg = seg;
+  const poe = <K extends keyof LeituraStrava>(k: K, v: LeituraStrava[K] | undefined) => { if (v !== undefined) out[k] = v; };
+  poe("km", num(j.distanciaKm, 0.1, 100));
+  poe("seg", tempo(j.tempo));
+  const total = tempo(j.tempoTotal);
+  if (total !== undefined && total >= (out.seg ?? 0)) out.segTotal = total;
   if (typeof j.data === "string" && /^\d{4}-\d{2}-\d{2}$/.test(j.data) && j.data <= hoje && !Number.isNaN(Date.parse(j.data))) out.date = j.data;
-  out.elev = num(j.elevacaoM, 0, 5000);
-  out.fc = num(j.fcMedia, 40, 240);
+  if (typeof j.hora === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(j.hora)) out.hora = j.hora;
+  poe("elev", num(j.elevacaoM, 0, 5000));
+  poe("fc", num(j.fcMedia, 40, 240));
+  poe("fcMax", num(j.fcMax, 40, 250));
+  poe("kcal", num(j.calorias, 1, 20000));
+  poe("cad", num(j.cadencia, 50, 260));
   if (Array.isArray(j.parciais) && j.parciais.length) {
     const ps = j.parciais.map((p) => (typeof p === "string" ? parseTempo(p) : NaN));
-    if (ps.every((p) => p >= 150 && p <= 1200) && out.km && ps.length === Math.ceil(out.km - 0.005)) out.parciais = ps;
-    else out.alertas.push("As parciais por km não vieram completas: confira ou deixe em branco.");
+    if (ps.every((p) => p >= 150 && p <= 1200) && out.km && ps.length === Math.ceil(out.km - 0.005)) {
+      out.parciais = ps;
+      const el = j.elevacaoParciais;
+      if (Array.isArray(el) && el.length === ps.length && el.every((e) => num(e, -500, 500) !== undefined)) out.elevKm = el as number[];
+    } else out.alertas.push("As parciais por km não vieram completas: confira ou deixe em branco.");
   }
   if (!out.km) out.alertas.push("Não achei a distância.");
   if (!out.seg) out.alertas.push("Não achei o tempo.");

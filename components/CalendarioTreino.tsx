@@ -95,7 +95,7 @@ export default function CalendarioTreino({ onClose, onEditar }: { onClose: () =>
                   <span className="font-semibold">{rot?.name ?? w.nome ?? "Treino livre"}</span>
                   <span className="text-ink3">{validas(w.sets).length} séries · {num(w.sets.reduce((a, s) => a + s.kg * s.reps, 0))} kg</span>
                 </div>
-                <LinhaEquivalencia kg={w.sets.reduce((a, s) => a + s.kg * s.reps, 0)} className="block text-[13px] text-ink2" />
+                <LinhaEquivalencia dia={w.date} kg={w.sets.reduce((a, s) => a + s.kg * s.reps, 0)} className="block text-[13px] text-ink2" />
                 <div className="divide-y divide-line mt-1">
                   {exs.map((e) => (
                     <div key={e.ex} className="py-1.5 text-[14px]">

@@ -1099,7 +1099,7 @@ console.log("abertura e visual ok");
   assert.equal(W.equivalente(c, 1000).falta, 500);
   assert.equal(W.fmtPeso(740), "740 kg");
   assert.equal(W.fmtPeso(3450), "3,45 t");
-  const com = W.salvarCoisa(d0, { nome: "moto", plural: "motos", kg: 150 });
+  const com = W.salvarCoisa(d0, { nome: "moto", plural: "motos", emoji: "🏍️", kg: 150 });
   assert.equal(W.equivalente(W.coisasOf(com), 160).frase, "1,1 moto", "comparação sua entra na lista");
   assert.equal(W.coisasOf(W.apagarCoisa(com, "moto")).length, W.COISAS.length);
 }
@@ -1275,18 +1275,51 @@ console.log("menus legíveis ok");
 }
 console.log("trajetos ok");
 
-// ---- 2026-11-29: o app não usa emoji ----
+// ---- 2026-11-29: não dava para digitar os segundos da corrida no iPhone ----
 {
+  const C = require("../lib/corrida") as typeof import("../lib/corrida");
   const fs = require("fs") as typeof import("fs");
-  // símbolos de texto que podem ficar: direitos autorais e afins
-  const emoji = new RegExp("(?![\\u00a9\\u00ae\\u203c\\u2122])\\p{Extended_Pictographic}", "u");
-  const achados: string[] = [];
-  for (const dir of ["components", "lib", "app"])
-    for (const f of fs.readdirSync(dir)) {
-      if (!/\.(tsx?|css)$/.test(f)) continue;
-      fs.readFileSync(`${dir}/${f}`, "utf8").split("\n").forEach((l, i) => { if (emoji.test(l)) achados.push(`${dir}/${f}:${i + 1}`); });
-    }
-  assert.deepEqual(achados, [], "nenhum emoji no aplicativo");
+  assert.equal(C.juntaTempo("", "26", "10"), 1570);
+  assert.equal(C.juntaTempo("1", "02", "05"), 3725);
+  assert.equal(C.juntaTempo("", "75", ""), 4500, "sem horas, os minutos podem passar de 59");
+  for (const [h, m, s] of [["", "", ""], ["", "10", "60"], ["1", "70", "0"], ["", "2:5", ""]]) assert.ok(Number.isNaN(C.juntaTempo(h, m, s)), `${h}:${m}:${s}`);
+  assert.deepEqual(C.separaTempo(3725), { h: "1", m: "2", s: "05" });
+  assert.deepEqual(C.separaTempo(undefined), { h: "", m: "", s: "" });
+  const tela = fs.readFileSync("components/Corrida.tsx", "utf8");
+  assert.ok(/\["h", "horas"\], \["m", "min"\], \["s", "seg"\]/.test(tela) && /Tempo em movimento/.test(tela), "o tempo tem campo próprio de segundos");
+  assert.ok(!/placeholder="25:30"|placeholder="7:10, 7:25/.test(tela), "nenhum campo de corrida pede dois-pontos");
+  assert.ok(/: minutos`/.test(tela) && /: segundos`/.test(tela), "cada km tem minutos e segundos");
+  // km anotado só em parte: o resto divide o tempo que sobra
+  const ps = C.parciais({ id: "", date: "2026-12-02", km: 3, seg: 1320, parciais: [400, 0, 0] });
+  assert.deepEqual(ps.map((x) => [x.pace, x.estimado]), [[400, false], [460, true], [460, true]]);
+  // dados completos: guarda, resume e lê dos prints
+  const d0 = { version: 1, txs: [], father: [], rules: [], config: DEFAULT_CONFIG, lastBackup: null } as unknown as Data;
+  const d = C.saveCorrida(d0, { id: "", date: "2026-12-02", km: 2, seg: 905, segTotal: 960, parciais: [450, 455], elevKm: [5, -3], elev: 5, kcal: 160, fc: 150, fcMax: 172, cad: 158, hora: "06:30", esforco: 6 });
+  const g = C.corridasOf(d)[0];
+  assert.deepEqual([g.seg, g.segTotal, g.fcMax, g.cad, g.hora, g.esforco, g.elevKm], [905, 960, 172, 158, "06:30", 6, [5, -3]]);
+  const r = C.resumoCorridas(d, "2026-12-03");
+  assert.deepEqual([r.tempo, r.paceGeral, r.melhorKm, r.subida, r.kcal], [905, 452.5, 450, 5, 160]);
+  assert.ok(Math.abs(C.previsao({ km: 5, seg: 1800 }, 10) - 3753) < 2);
+  const l = C.conferirStrava({ distanciaKm: 2, tempo: "15:05", tempoTotal: "16:00", hora: "06:30", parciais: ["7:30", "7:35"], elevacaoParciais: [5, -3], calorias: 160, fcMedia: 150, fcMax: 172, cadencia: 158, data: "2026-11-29" }, "2026-11-29");
+  assert.deepEqual([l.seg, l.segTotal, l.hora, l.kcal, l.fcMax, l.cad, l.elevKm, l.alertas], [905, 960, "06:30", 160, 172, 158, [5, -3], []]);
 }
-console.log("sem emoji ok");
+console.log("tempo com segundos e dados completos ok");
+
+// ---- comparações de peso se revezam; emoji só fora da corrida ----
+{
+  const W = require("../lib/pesos") as typeof import("../lib/pesos");
+  const fs = require("fs") as typeof import("fs");
+  const c = W.COISAS;
+  assert.ok(c.every((x, i) => !i || x.kg >= c[i - 1].kg) && new Set(c.map((x) => x.nome)).size === c.length, "em ordem de peso e sem repetir");
+  assert.ok(c.every((x) => x.emoji), "toda comparação de peso tem desenho");
+  const dias = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"].map((x) => W.equivalente(c, 12000, W.sementeDoDia(x)));
+  assert.equal(new Set(dias.map((e) => e.coisa!.nome)).size, 4, "dias seguidos mostram coisas diferentes");
+  assert.ok(dias.every((e) => e.qtd >= 1 && e.qtd <= 15));
+  assert.equal(W.sementeDoDia("2026-12-02") - W.sementeDoDia("2026-12-01"), 1);
+  assert.equal(W.equivalente(c, 12000).frase, "1 ônibus", "sem semente continua a maior que cabe");
+  assert.equal(W.equivalente(c, 3, 7).coisa, null);
+  for (const f of ["components/Corrida.tsx", "components/MapaSat.tsx", "lib/corrida.ts", "lib/percursos.ts"])
+    assert.ok(!/(?![©])\p{Extended_Pictographic}/u.test(fs.readFileSync(f, "utf8")), f + ": corrida sem emoji");
+}
+console.log("comparações revezando ok");
 
