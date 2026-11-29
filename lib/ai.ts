@@ -66,7 +66,7 @@ export async function perguntar(historico: Msg[], pergunta: string, resumo: stri
 export function erroAmigavel(status: number, corpo: string): string {
   if (status === 400 && /API key/i.test(corpo)) return "A chave não foi aceita. Copie de novo em aistudio.google.com/apikey.";
   if (status === 401 || status === 403) return "A chave não tem permissão. Crie uma nova em aistudio.google.com/apikey.";
-  if (status === 404) return "Esse modelo não existe mais. Troque o modelo em Mais, Ajustes, Assistente.";
+  if (status === 404) return "Esse modelo não existe mais. Troque o modelo em Mais, Configurações, Assistente.";
   if (status === 429) return "O limite grátis acabou por agora. Espere alguns minutos, ou até amanhã, e tente de novo.";
   if (status >= 500) return "O Gemini está fora do ar agora. Tente daqui a pouco.";
   return `O Gemini devolveu erro ${status}.`;

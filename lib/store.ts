@@ -9,19 +9,16 @@ import type { Bill, CdbTranche, Config, Data, Envelope, FatherEntry, Invoice, Pa
 const KEY = "financas:v1";
 
 export const DEFAULT_PREFS: Config["prefs"] = {
-  name: "", hideOnStart: true, avgMonths: 3, economyPct: 30, areasCount: 6, alertPct: 80, backupDays: 14, payday: 0, countReceivables: true, countInvoices: false, countCripto: true, autoCotacao: true, splash: true, anim: true, birth: "", returnPct: 10,
+  name: "", hideOnStart: true, avgMonths: 3, economyPct: 30, areasCount: 6, alertPct: 80, backupDays: 14, payday: 0, countReceivables: true, countInvoices: false, countCripto: true, autoCotacao: true, logos: true, splash: true, anim: true, birth: "", returnPct: 10,
 };
 
 export const DEFAULT_CONFIG: Config = {
   prefs: DEFAULT_PREFS,
-  salary: 2270,
-  bills: [
-    { id: "spotify", name: "Spotify", amount: 40.9, match: "SPOTIFY", atSource: false },
-    { id: "claude", name: "Claude Pro", amount: 120, match: "ANTHROPIC", atSource: false },
-    { id: "academia", name: "Evolve", amount: 149.05, match: "EVOLVE", atSource: false },
-  ],
-  goalAmount: 15000,
-  goalDeadline: "2026-12",
+  // valores neutros: salário, contas e metas são seus e entram pelo app ou por um backup
+  salary: 0,
+  bills: [],
+  goalAmount: 10000,
+  goalDeadline: `${new Date().getFullYear()}-12`,
   accountBalance: 0,
   balanceDate: "",
   rendaFixa: 0,
@@ -30,16 +27,13 @@ export const DEFAULT_CONFIG: Config = {
   cdiDaily: {},
   fatherCreditStart: 0,
   salaryReceivedMonth: "",
-  specialExpenses: [{ month: 10, amount: 100, description: "Google (anual)" }],
+  specialExpenses: [],
   customCats: [],
   envelopes: [
-    { id: "bar", label: "Bar e saídas", cats: ["var_bar"], share: 0.36 },
-    { id: "shows", label: "Shows e eventos", cats: ["var_show"], share: 0.16 },
-    { id: "comida", label: "Comida e delivery", cats: ["var_food", "var_delivery"], share: 0.16 },
-    { id: "igreja", label: "Igreja e doações", cats: ["var_church"], share: 0.1 },
-    { id: "amigos", label: "Transferência p/ amigos", cats: ["var_friends"], share: 0.08 },
-    { id: "barbearia", label: "Barbearia", cats: ["var_barber"], share: 0.06 },
-    { id: "resto", label: "Resto", cats: [], share: 0.08 },
+    { id: "lazer", label: "Lazer", cats: ["var_bar", "var_show"], share: 0.3 },
+    { id: "comida", label: "Comida e delivery", cats: ["var_food", "var_delivery"], share: 0.3 },
+    { id: "transporte", label: "Transporte", cats: ["var_transport", "var_fuel"], share: 0.15 },
+    { id: "resto", label: "Resto", cats: [], share: 0.25 },
   ],
   envelopeOverrides: {},
   billsPaid: {},
@@ -79,12 +73,10 @@ function withDefaults(d: Data): Data {
   const config = { ...DEFAULT_CONFIG, ...cfg, prefs: { ...DEFAULT_PREFS, ...(cfg.prefs as Partial<Config["prefs"]> | undefined) } };
   // Backup antigo tinha 3 campos fixos: vira a lista editável de contas.
   if (!Array.isArray(cfg.bills)) {
-    const [s, c, a] = DEFAULT_CONFIG.bills;
-    config.bills = [
-      { ...s, amount: fixedSpotify ?? s.amount },
-      { ...c, amount: fixedClaude ?? c.amount },
-      { ...a, amount: smartfit ?? a.amount },
+    const antigas: [string, string, string, number | undefined][] = [
+      ["spotify", "Spotify", "SPOTIFY", fixedSpotify], ["claude", "Assinatura", "ANTHROPIC", fixedClaude], ["academia", "Academia", "ACADEMIA", smartfit],
     ];
+    config.bills = antigas.flatMap(([id, name, match, amount]) => (amount ? [{ id, name, match, amount, atSource: false }] : []));
   }
   // CDB digitado numa versão antiga ficou sem data: sem ela não rende nunca.
   // Passa a render a partir de hoje.
@@ -127,7 +119,10 @@ export function snapshotNow(d: Data = getData()) {
   let list = [{ t: Date.now(), tx: d.txs.length, json: JSON.stringify(d) }, ...listSnapshots()].slice(0, SNAP_KEEP);
   // se estourar o espaço do aparelho, abre mão dos mais antigos
   while (list.length && !lsSet(SNAPS, JSON.stringify(list))) list = list.slice(0, -1);
+  ultimoSnap = list[0]?.t ?? 0;
 }
+// quando foi o último ponto de volta: guardado na memória, porque ler a lista é abrir até 6 cópias de tudo
+let ultimoSnap: number | undefined;
 export function restoreSnapshot(i: number): boolean {
   const s = listSnapshots()[i];
   if (!s) return false;
@@ -139,14 +134,21 @@ export function restoreSnapshot(i: number): boolean {
 export function setData(d: Data) {
   const antes = cache;
   cache = d;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(d));
-  } catch {
-    alert("Não consegui salvar no aparelho. Faça um backup em Mais → Dados.");
+  const json = JSON.stringify(d);
+  if (!lsSet(KEY, json)) {
+    // sem espaço: os seus dados valem mais que os pontos de volta, que saem do mais antigo para o novo
+    let list = listSnapshots();
+    let ok = false;
+    while (!ok && list.length) {
+      list = list.slice(0, -1);
+      lsSet(SNAPS, JSON.stringify(list));
+      ok = lsSet(KEY, json);
+    }
+    if (!ok) alert("Não consegui salvar no aparelho. Faça um backup em Mais → Backup e restauração.");
   }
   lsSet(CHANGES, String(changesSinceBackup() + 1));
-  const ultimo = listSnapshots()[0];
-  if (antes && (!ultimo || Date.now() - ultimo.t > SNAP_EVERY)) snapshotNow(antes);
+  ultimoSnap ??= listSnapshots()[0]?.t ?? 0;
+  if (antes && Date.now() - ultimoSnap > SNAP_EVERY) snapshotNow(antes);
   listeners.forEach((l) => l());
 }
 

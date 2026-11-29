@@ -64,10 +64,12 @@ export interface Prefs {
   payday: number; // dia do salário (0 = descobrir pelo extrato)
   countCripto: boolean; // cripto entra no "meu dinheiro"
   autoCotacao: boolean; // atualiza os preços das moedas ao abrir a aba Cripto
+  logos?: boolean; // mostra o logo das lojas no extrato (busca pela internet o ícone do site)
 }
 
 export interface Config {
   prefs: Prefs;
+  lojas?: Record<string, string>; // descrição normalizada -> site que você escolheu para o logo ("" = sem logo)
   salary: number;
   bills: Bill[];
   goalAmount: number;

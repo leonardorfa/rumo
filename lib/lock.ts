@@ -36,6 +36,13 @@ export async function registerFaceId(): Promise<string> {
   return toB64(cred.rawId);
 }
 
+export const PIN_MIN = 4, PIN_MAX = 8;
+/** Só tranca se existir algo que abra: PIN salvo ou Face ID. Ligada sem nenhum dos dois, o app abre. */
+export const travaValida = (l: { on: boolean; pinHash: string; credId: string }) => l.on && !!(l.pinHash || l.credId);
+/** O que fazer enquanto o PIN é digitado: abrir, esperar mais números ou acusar erro (só no tamanho máximo ou no botão). */
+export const avaliarPin = (digitos: number, confere: boolean, confirmado = false): "abre" | "espera" | "erro" =>
+  digitos >= PIN_MIN && confere ? "abre" : digitos >= PIN_MAX || confirmado ? "erro" : "espera";
+
 /** Pede o Face ID. true = reconheceu. */
 export async function verifyFaceId(credId: string): Promise<boolean> {
   try {

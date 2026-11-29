@@ -12,6 +12,9 @@ import { TrendChart } from "./charts";
 import Assistente from "./Assistente";
 import { Partes } from "./Partes";
 import { Ring } from "./Destaques";
+import { IconeMeta } from "./Marca";
+import { Icone } from "./Icones";
+import { metasResumo } from "@/lib/metas";
 import { PesoSheet } from "./Treino";
 import { act, Button, Card, Money, Progress, Section, Segmented, Sheet, toast } from "./ui";
 
@@ -20,56 +23,87 @@ const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 const num = (v: number, max = 1) => v.toLocaleString("pt-BR", { maximumFractionDigits: max });
 const fmtG = (g: Goal, v: number) => (g.unit === "R$" ? brl0(v) : `${num(v)} ${g.unit}`);
 
-/** Aba "Vida": metas de longo prazo e de outras áreas, todas suas. */
-export default function Vida() {
+const AREAS = [
+  { value: "todas", label: "Todas" },
+  { value: "financeiras", label: "Financeiras" },
+  { value: "saude", label: "Saúde" },
+  { value: "pessoais", label: "Pessoais" },
+] as const;
+
+/** Aba "Metas": todas as suas metas numa lista. Tocar abre os detalhes. */
+export default function Vida({ onAbrir }: { onAbrir: (onde: "atual" | "corrida") => void }) {
   const d = useData();
   const [form, setForm] = useState<Goal | "novo" | null>(null);
   const [pesoOpen, setPesoOpen] = useState(false);
   const [valorOf, setValorOf] = useState<Goal | null>(null);
   const [nasc, setNasc] = useState(false);
   const [ia, setIa] = useState(false);
+  const [area, setArea] = useState<(typeof AREAS)[number]["value"]>("todas");
+  const [aberta, setAberta] = useState<string | null>(null);
   const birth = d.config.prefs.birth;
-  const goals = [...(d.goals ?? [])].sort((a, b) => (a.kind === "net" ? -1 : 0) - (b.kind === "net" ? -1 : 0) || (a.deadline < b.deadline ? -1 : 1));
+  const lista = metasResumo(d).filter((m) => area === "todas" || m.area === area);
+  const detalhe = (d.goals ?? []).find((g) => g.id === aberta);
+  const fechando = (f: () => void) => () => { setAberta(null); f(); };
 
   return (
     <>
-      <Card className="mt-1">
+      <div className="mt-1 mb-3">
+        <Segmented value={area} onChange={setArea} options={AREAS.map((x) => ({ value: x.value, label: x.label }))} />
+      </div>
+
+      {lista.length === 0 && (
+        <Card className="text-ink2">
+          {area === "todas" ? "Nenhuma meta ainda. Crie a primeira: dinheiro até certa idade, peso, páginas lidas, o que você quiser." : "Nenhuma meta nessa área ainda."}
+        </Card>
+      )}
+      <div className="flex flex-col gap-2.5">
+        {lista.map((m) => (
+          <Card key={m.id} onClick={() => (m.goal ? setAberta(m.goal.id) : onAbrir(m.vai!))} className="flex items-center gap-3">
+            <IconeMeta m={m} tam={44} />
+            <span className="flex-1 min-w-0">
+              <span className="flex justify-between gap-2">
+                <span className="font-semibold leading-snug">{m.titulo}</span>
+                <span className="font-bold num shrink-0">{m.pct}%</span>
+              </span>
+              <span className="block text-[12px] text-ink3">{m.falta}{m.goal ? ` · até ${dataBR(m.goal.deadline)}` : ""}</span>
+              <span className="block mt-1.5"><Progress value={m.pct} max={100} color={m.pct >= 100 ? "var(--ok)" : m.cor} /></span>
+            </span>
+          </Card>
+        ))}
+      </div>
+
+      <Button tone="primary" className="w-full mt-4" onClick={() => setForm("novo")}>+ Nova meta</Button>
+
+      <Card className="mt-3">
         {birth ? (
           <div className="flex items-center justify-between gap-3">
             <span>
               <span className="block text-[13px] text-ink3">Você tem</span>
-              <span className="block text-[22px] font-bold leading-tight">{ageText(birth)}</span>
+              <span className="block text-[18px] font-bold leading-tight">{ageText(birth)}</span>
             </span>
             <button className="text-link text-[13px] font-semibold" onClick={() => setNasc(true)}>nasc. {dataBR(birth)}</button>
           </div>
         ) : (
           <div className="flex items-center justify-between gap-3">
-            <span className="text-ink2">Informe sua data de nascimento para criar metas “até os X anos”.</span>
-            <Button tone="primary" className="shrink-0" onClick={() => setNasc(true)}>Informar</Button>
+            <span className="text-ink2 text-[14px]">Informe sua data de nascimento para criar metas “até os X anos”.</span>
+            <Button className="shrink-0" onClick={() => setNasc(true)}>Informar</Button>
           </div>
         )}
       </Card>
 
-      {goals.length === 0 && (
-        <Card className="mt-3 text-ink2">
-          Nenhuma meta ainda. Crie a primeira: dinheiro até certa idade, peso, páginas lidas, o que você quiser.
-        </Card>
-      )}
-      {goals.map((g) => (
-        <GoalCard key={g.id} g={g} onEdit={() => setForm(g)} onPeso={() => setPesoOpen(true)} onValor={() => setValorOf(g)} />
-      ))}
-
-      <Button tone="primary" className="w-full mt-4" onClick={() => setForm("novo")}>+ Nova meta</Button>
-      <Button className="w-full mt-2" onClick={() => setIa(true)}>✨ Perguntar à IA (Gemini)</Button>
+      <Button className="w-full mt-3 flex items-center justify-center gap-2" onClick={() => setIa(true)}><Icone n="estrela" tam={18} />Perguntar à IA (Gemini)</Button>
       <Button className="w-full mt-2" onClick={async () => {
         const txt = buildResumo(d);
         try { await navigator.clipboard.writeText(txt); toast("Resumo copiado: cole na sua IA e faça a pergunta"); }
         catch { prompt("Copie este resumo e cole na sua IA:", txt); }
-      }}>Copiar meu resumo para perguntar a uma IA</Button>
+      }}>Copiar meu resumo para outra IA</Button>
       <p className="text-[13px] text-ink3 px-1 mt-2">
         O resumo tem seus números e metas, sem nome nem dados de banco. Só sai do app quando você cola em outro lugar.
       </p>
 
+      <Sheet open={!!detalhe} onClose={() => setAberta(null)} title="Meta">
+        {detalhe && <GoalCard g={detalhe} onEdit={fechando(() => setForm(detalhe))} onPeso={fechando(() => setPesoOpen(true))} onValor={fechando(() => setValorOf(detalhe))} />}
+      </Sheet>
       {form && <GoalForm g={form === "novo" ? null : form} onClose={() => setForm(null)} />}
       {pesoOpen && <PesoSheet onClose={() => setPesoOpen(false)} />}
       {valorOf && <ValorSheet g={valorOf} onClose={() => setValorOf(null)} />}
@@ -89,7 +123,7 @@ function GoalCard({ g, onEdit, onPeso, onValor }: { g: Goal; onEdit: () => void;
   return (
     <>
       <Section action={<button onClick={onEdit} className="text-link text-[15px] font-semibold">Editar</button>}>
-        <span aria-hidden>{g.icon}</span> {g.title}
+        {g.icon && g.icon !== "🎯" ? <span aria-hidden>{g.icon} </span> : null}{g.title}
       </Section>
       <Card>
         <div className="flex items-center justify-between gap-3">
@@ -236,7 +270,7 @@ function NascForm({ onClose }: { onClose: () => void }) {
   return (
     <Sheet open onClose={onClose} title="Data de nascimento">
       <p className="text-ink2 mb-3">Usada só para mostrar sua idade e calcular metas “até os X anos”. Fica no seu iPhone.</p>
-      <input type="date" value={v} max={localDay()} onChange={(e) => setV(e.target.value)} className="mb-4" />
+      <input type="date" aria-label="Data de nascimento" value={v} max={localDay()} onChange={(e) => setV(e.target.value)} className="mb-4" />
       <Button tone="primary" className="w-full" disabled={!v}
         onClick={() => { update((dd) => ({ ...dd, config: { ...dd.config, prefs: { ...dd.config.prefs, birth: v } } })); onClose(); }}>Salvar</Button>
     </Sheet>
@@ -274,7 +308,7 @@ function GoalForm({ g, onClose }: { g: Goal | null; onClose: () => void }) {
   const f = fitOf(d);
   const [tipo, setTipo] = useState<Goal["kind"]>(g?.kind ?? "net");
   const [titulo, setTitulo] = useState(g?.title ?? "");
-  const [icone, setIcone] = useState(g?.icon ?? "🎯");
+  const [icone, setIcone] = useState(g?.icon && g.icon !== "🎯" ? g.icon : "");
   const [unid, setUnid] = useState(g?.unit ?? "");
   const [ini, setIni] = useState(g ? String(g.start).replace(".", ",") : "");
   const [alvo, setAlvo] = useState(g ? String(g.target).replace(".", ",") : "");
@@ -295,8 +329,8 @@ function GoalForm({ g, onClose }: { g: Goal | null; onClose: () => void }) {
         {tipo === "net" ? "Acompanha o seu “meu dinheiro” sozinho." : tipo === "weight" ? "Acompanha o peso que você registra na aba Treino." : "Um número que você atualiza (páginas, cursos, horas…)."}
       </p>
       <div className="grid grid-cols-[72px_1fr] gap-2 mb-3">
-        <label className="block"><span className="block text-[13px] text-ink3 px-1 mb-1">Ícone</span>
-          <input value={icone} onChange={(e) => setIcone(e.target.value)} className="text-center text-[22px]" maxLength={4} /></label>
+        <label className="block"><span className="block text-[13px] text-ink3 px-1 mb-1">Emoji</span>
+          <input value={icone} onChange={(e) => setIcone(e.target.value)} className="text-center text-[22px]" maxLength={4} placeholder="–" /></label>
         <label className="block min-w-0"><span className="block text-[13px] text-ink3 px-1 mb-1">Nome da meta</span>
           <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder={tipo === "net" ? "R$ 500 mil aos 25" : tipo === "weight" ? "Chegar a 70 kg" : "Ler 12 livros"} /></label>
       </div>
@@ -321,7 +355,7 @@ function GoalForm({ g, onClose }: { g: Goal | null; onClose: () => void }) {
             onChange={(e) => { setIdade(e.target.value); const n = parseInt(e.target.value, 10); if (n > 0 && n < 120) setPrazo(birthdayAt(bday, n)); }} />
           <span className="text-[13px] text-ink3">anos (no aniversário)</span>
         </label>
-      ) : <p className="text-[13px] text-ink3 px-1 mb-3">Informe a data de nascimento na aba Vida para usar “aos X anos”.</p>}
+      ) : <p className="text-[13px] text-ink3 px-1 mb-3">Informe a data de nascimento na tela Metas para usar “aos X anos”.</p>}
       {tipo === "net" && (
         <label className="block mb-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Retorno esperado ao ano (%) — vazio usa o padrão de Ajustes ({d.config.prefs.returnPct}%)</span>
           <input inputMode="decimal" className="num" value={ret} onChange={(e) => setRet(e.target.value)} /></label>
@@ -331,7 +365,7 @@ function GoalForm({ g, onClose }: { g: Goal | null; onClose: () => void }) {
         <Button tone="primary" className="flex-[2]" disabled={!ok} onClick={() => {
           const r = parse(ret);
           act(`Meta “${titulo.trim()}” salva`, (dd) => saveGoal(dd, {
-            id: g?.id ?? "", title: titulo.trim(), icon: icone || "🎯", kind: tipo, unit: unidade, start: inicial, startDate: desde, target: a, deadline: prazo,
+            id: g?.id ?? "", title: titulo.trim(), icon: icone.trim(), kind: tipo, unit: unidade, start: inicial, startDate: desde, target: a, deadline: prazo,
             ...(g?.log ? { log: g.log } : {}), ...(tipo === "net" && ret !== "" && Number.isFinite(r) ? { returnPct: r } : {}),
           }));
           onClose();

@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { brl, brl0, localDay } from "@/lib/format";
 import { alvosAtingidos, apagarCripto, buscarPrecos, comprarCripto, criptoOf, definirPreco, historicoDe, posicao, salvarCripto, totais, venderCripto } from "@/lib/cripto";
 import { getData } from "@/lib/store";
 import { cdbNet, update, useData } from "@/lib/store";
 import { cdbSerie } from "@/lib/cdb";
-import { StatCard } from "./Destaques";
 import type { Cripto } from "@/lib/types";
 import Cdb from "./Cdb";
-import { Bars3D, TrendChart } from "./charts";
+import { Bars3D, CategoryDonut, TrendChart } from "./charts";
 import { act, Button, Card, Money, Section, Segmented, Sheet, Title, toast } from "./ui";
 
 const parse = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
@@ -29,25 +28,49 @@ function avisar(msg: string) {
 }
 const dataBR = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "data não informada");
 
+const PRAZOS = [
+  { value: "30", label: "1M" }, { value: "90", label: "3M" }, { value: "180", label: "6M" }, { value: "365", label: "1A" }, { value: "730", label: "2A" },
+] as const;
+
 export default function Investimentos() {
   const [aba, setAba] = useState<Aba>(() => { try { return (localStorage.getItem("aba-invest") as Aba) || "renda"; } catch { return "renda"; } });
   const troca = (v: Aba) => { setAba(v); try { localStorage.setItem("aba-invest", v); } catch { /* ok */ } };
   const d = useData();
   const n = cdbNet(d);
   const t = totais(d);
-  const principal = n.bruto - n.rendimento;
-  const rendPct = principal > 0 ? Math.round((n.rendimento / principal) * 1000) / 10 : 0;
   const cripto = criptoOf(d);
+  const aplicado = n.bruto - n.rendimento + t.investido;
+  const ganho = n.liquido - (n.bruto - n.rendimento) + t.resultado;
+  const pct = aplicado > 0 ? Math.round((ganho / aplicado) * 1000) / 10 : 0;
+  const [prazo, setPrazo] = useState<(typeof PRAZOS)[number]["value"]>("90");
+  const serie = useMemo(() => { const dias = Number(prazo); return cdbSerie(d, new Date(), dias, Math.max(1, Math.round(dias / 60))); }, [d, prazo]);
+  const carteira = [
+    { key: "cdb", name: "CDB", icon: "CDB", value: Math.round(n.liquido) },
+    ...cripto.map((x) => ({ key: x.id, name: x.name || x.symbol, icon: x.symbol, value: Math.round(posicao(x).valor) })),
+  ].filter((x) => x.value > 0);
   return (
     <div>
       <Title>Investimentos</Title>
-      <div className="grid grid-cols-2 gap-3">
-        <StatCard id="rf" cor="var(--s4)" label="Renda fixa, líquido" valor={n.liquido} nota={`rendeu ${rendPct.toLocaleString("pt-BR")}% sobre o aplicado`}
-          spark={(() => { try { return cdbSerie(d).slice(-30).map((x) => x.bruto); } catch { return []; } })()} icone={<path d="M3 17l6-6 4 4 8-8M15 7h6v6" />} />
-        <StatCard id="cr" cor={t.resultado < 0 ? "var(--alert)" : "var(--s3)"} label="Cripto, valor" valor={t.valor}
-          nota={cripto.length ? `${t.resultado < 0 ? "perdeu" : "ganhou"} ${Math.abs(t.pct).toLocaleString("pt-BR")}%` : "nenhuma moeda ainda"}
-          spark={historico(cripto).map((x) => x.value)} icone={<path d="M12 3v18M16 7.5c0-1.7-1.8-3-4-3s-4 1.3-4 3 1.8 3 4 3 4 1.3 4 3-1.8 3-4 3-4-1.3-4-3" />} />
+      <div className="card p-4">
+        <div className="text-[13px] text-ink2">Total investido hoje, líquido</div>
+        <div className="flex items-baseline justify-between gap-2 flex-wrap">
+          <Money v={n.liquido + t.valor} count className="text-[32px] leading-tight font-extrabold" />
+          {aplicado > 0 && <span className={`text-[13px] font-semibold ${ganho < 0 ? "text-alert" : "text-ok"}`}>{ganho < 0 ? "▼ " : "▲ +"}{Math.abs(pct).toLocaleString("pt-BR")}% sobre o aplicado</span>}
+        </div>
+        {serie.length > 1 && (
+          <>
+            <div className="text-[12px] text-ink3 mt-2">Renda fixa, valor bruto</div>
+            <TrendChart name="Valor bruto" fmt={brl0} pontos={false} data={serie.map((x) => ({ label: `${x.date.slice(8)}/${x.date.slice(5, 7)}`, value: x.bruto }))} />
+            <div className="mt-2"><Segmented value={prazo} onChange={setPrazo} options={PRAZOS.map((x) => ({ value: x.value, label: x.label }))} /></div>
+          </>
+        )}
       </div>
+      {carteira.length > 1 && (
+        <>
+          <Section>Sua carteira</Section>
+          <Card><CategoryDonut data={carteira} onSelect={(k) => troca(k === "cdb" ? "renda" : "cripto")} /></Card>
+        </>
+      )}
       <div className="sticky top-0 z-20 -mx-4 px-4 pt-3 pb-2 bg-bg" style={{ paddingTop: "max(12px, env(safe-area-inset-top))" }}>
         <Segmented value={aba} onChange={troca} options={[{ value: "renda", label: "Renda fixa (CDB)" }, { value: "cripto", label: "Cripto" }]} />
       </div>

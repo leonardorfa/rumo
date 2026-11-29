@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Extrato, { type Filter } from "@/components/Extrato";
 import Home from "@/components/Home";
 import Lock from "@/components/Lock";
+import { Icone, type NomeIcone } from "@/components/Icones";
+import { travaValida } from "@/lib/lock";
 import Mais from "@/components/Mais";
 import Metas from "@/components/Metas";
 import NewTx from "@/components/NewTx";
@@ -11,7 +13,7 @@ import Pai from "@/components/Pai";
 import Treino from "@/components/Treino";
 import Investimentos from "@/components/Investimentos";
 import { AcoesFab } from "@/components/Voz";
-import { Card, FilePick, HideCtx, Icons, Toaster, toast } from "@/components/ui";
+import { Card, FilePick, HideCtx, Toaster, toast } from "@/components/ui";
 import { restoreFile } from "@/lib/backup";
 import { setAnimOn } from "@/lib/anim";
 import { refreshCdi } from "@/lib/cdi";
@@ -20,14 +22,14 @@ import { latestMonth } from "@/lib/stats";
 import { getData, useData } from "@/lib/store";
 
 type Tab = "home" | "extrato" | "pai" | "meta" | "treino" | "cdb" | "mais";
-const TABS: { id: Tab; label: string; icon: JSX.Element }[] = [
-  { id: "home", label: "Início", icon: Icons.home },
-  { id: "extrato", label: "Extrato", icon: Icons.list },
-  { id: "pai", label: "Pai", icon: Icons.pai },
-  { id: "meta", label: "Metas", icon: Icons.meta },
-  { id: "treino", label: "Treino", icon: Icons.treino },
-  { id: "cdb", label: "Invest.", icon: Icons.cdb },
-  { id: "mais", label: "Mais", icon: Icons.mais },
+const TABS: { id: Tab; label: string; icon: NomeIcone }[] = [
+  { id: "home", label: "Início", icon: "home" },
+  { id: "extrato", label: "Extrato", icon: "extrato" },
+  { id: "pai", label: "Pai", icon: "pessoas" },
+  { id: "meta", label: "Metas", icon: "alvo" },
+  { id: "treino", label: "Treino", icon: "halter" },
+  { id: "cdb", label: "Invest.", icon: "barras" },
+  { id: "mais", label: "Mais", icon: "mais" },
 ];
 
 export default function App() {
@@ -91,26 +93,26 @@ export default function App() {
   const empty = !d.txs.length && !d.father.length && !d.config.accountBalance;
 
   if (!ready || !month) return null;
-  if (d.config.lock.on && !aberto) return <Lock onOpen={() => setAberto(true)} />;
+  if (travaValida(d.config.lock) && !aberto) return <Lock onOpen={() => setAberto(true)} />;
 
   return (
     <HideCtx.Provider value={hidden}>
       <span className="fixed top-0.5 right-1.5 z-40 text-[10px] text-ink3 opacity-60 pointer-events-none select-none" aria-hidden>v{process.env.NEXT_PUBLIC_VERSION}</span>
       <main className="mx-auto max-w-[480px] px-4 pb-tab" style={{ paddingTop: "env(safe-area-inset-top)" }}>
         {empty && tab === "home" ? (
-          <Welcome onStart={() => go("mais")} />
+          <Welcome onStart={() => { try { localStorage.setItem("aba-mais", "importar"); } catch { /* ok */ } go("mais"); }} />
         ) : (
           <>
             {tab === "home" && (
               <Home month={month} setMonth={setMonth} hidden={hidden} setHidden={toggleHide}
-                goMeta={() => go("meta")} goCdb={() => go("cdb")} goPai={() => go("pai")} goExtrato={() => { setFilter("all"); go("extrato"); }} />
+                goMeta={() => go("meta")} goCdb={() => go("cdb")} goPai={() => go("pai")} goTreino={() => go("treino")} goMais={() => go("mais")} goExtrato={() => { setFilter("all"); go("extrato"); }} />
             )}
             {tab === "extrato" && <Extrato month={month} setMonth={setMonth} filter={filter} setFilter={setFilter} />}
             {tab === "pai" && <Pai month={month} setMonth={setMonth} />}
-            {tab === "meta" && <Metas />}
+            {tab === "meta" && <Metas goCorrida={() => { try { localStorage.setItem("aba-treino", "corrida"); } catch { /* ok */ } go("treino"); }} />}
             {tab === "treino" && <Treino />}
             {tab === "cdb" && <Investimentos />}
-            {tab === "mais" && <Mais goReview={goReview} goCdb={() => go("cdb")} />}
+            {tab === "mais" && <Mais goReview={goReview} goCdb={() => go("cdb")} onBloquear={() => { setAberto(false); setTab("home"); }} />}
           </>
         )}
       </main>
@@ -118,16 +120,16 @@ export default function App() {
       {!empty && <AcoesFab onNovo={() => setNovo(true)} />}
       <NewTx open={novo} onClose={() => setNovo(false)} />
 
-      <nav className="fixed bottom-0 inset-x-0 z-40 px-3 pointer-events-none" style={{ paddingBottom: "max(8px, env(safe-area-inset-bottom))" }}>
-        <div className="pointer-events-auto mx-auto max-w-[456px] grid grid-cols-7 px-1 py-1 rounded-[26px] border border-line backdrop-blur-xl"
-          style={{ background: "color-mix(in srgb, var(--card) 82%, transparent)", boxShadow: "0 14px 40px rgba(0,0,0,.35), 0 0 26px rgba(56,130,255,.12)" }}>
+      <nav className="barra fixed bottom-0 inset-x-0 z-40" style={{ paddingBottom: "max(6px, env(safe-area-inset-bottom))" }}>
+        <div className="mx-auto max-w-[480px] grid grid-cols-7 px-1 pt-1.5">
           {TABS.map((t) => {
             const on = tab === t.id;
             return (
               <button key={t.id} onClick={() => go(t.id)} aria-current={on ? "page" : undefined}
-                className={`flex flex-col items-center gap-0.5 py-1.5 rounded-[20px] text-[10px] font-semibold transition-colors ${on ? "text-link" : "text-ink3"}`}
-                style={on ? { background: "linear-gradient(160deg, rgba(100,150,255,.26), rgba(100,150,255,.08))", boxShadow: "0 0 18px rgba(80,150,255,.28), 0 0 0 1px rgba(130,180,255,.35) inset" } : undefined}>
-                {t.icon}
+                className={`flex flex-col items-center gap-1 min-h-[50px] justify-center text-[10px] ${on ? "text-link font-bold" : "text-ink3 font-medium"}`}>
+                <span className={`grid place-items-center w-10 h-7 rounded-full transition-colors ${on ? "bg-[color-mix(in_srgb,var(--meu)_18%,transparent)]" : ""}`}>
+                  <Icone n={t.icon} tam={21} espessura={on ? 2.1 : 1.6} />
+                </span>
                 {t.label}
               </button>
             );
@@ -144,7 +146,7 @@ function Welcome({ onStart }: { onStart: () => void }) {
     <div className="pt-14">
       <div className="hero card p-6">
         <h1 className="text-[30px] font-extrabold leading-tight">Órbita.<br />Dinheiro, metas e treino.</h1>
-        <p className="text-white/75 mt-3 text-[16px]">Seus dados ficam só neste iPhone. Sem conta, sem IA.</p>
+        <p className="text-white/75 mt-3 text-[16px]">Seus dados ficam só neste iPhone. Sem conta e sem cadastro.</p>
       </div>
       <Card className="mt-4">
         <div className="font-semibold">Já tem um backup?</div>

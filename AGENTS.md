@@ -12,11 +12,12 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 ## Regras do projeto
 
 - Nenhum dado pessoal no código nem no repositório (senha do PDF, nomes, CPF, nascimento, metas, treino, valores de CDB e cripto, locais de gasto). Esses dados ficam só em arquivos privados do usuário, importados no app.
-- Só saem do aparelho: o CDI do Banco Central, a pergunta opcional ao Gemini, os prints do Strava que você escolher ler (também Gemini, com a sua chave), a cotação da Coinbase (só o símbolo da moeda, ligável em Mais) e os pedidos de imagem de satélite ao Esri (desligável no percurso).
+- Só saem do aparelho: o CDI do Banco Central, a pergunta opcional ao Gemini, os prints do Strava que você escolher ler (também Gemini, com a sua chave), a cotação da Coinbase (só o símbolo da moeda, ligável em Mais), os pedidos de imagem de satélite ao Esri (desligável no percurso) e os logos das lojas, pedidos ao serviço de ícones do Google só com o domínio da marca (desligável em Mais > Configurações).
+- Logo de loja nunca em PIX ou transferência para pessoa (`lib/lojas.ts`); você corrige ou tira o logo na própria transação.
 - Nomes de exercício nunca se juntam sozinhos: juntar exige ação explícita. Renomear dentro de um treino muda só aquele treino por padrão.
 - Série de aquecimento (`aq`) não conta como série válida (semana, recorde, evolução); use `validas()`.
 - Abdômen foi retirado a pedido do usuário. Não recriar.
-- Emoji: só a corrida fica sem (pedido do usuário). Nas outras telas, inclusive nas comparações de peso, pode.
+- Emoji: a corrida fica sem (pedido do usuário) e nas comparações de peso eles ficam. No visual do redesenho, categorias, navegação e botões usam desenhos de linha (`components/Icones.tsx`); emoji que o usuário escolher para categoria ou meta é respeitado.
 - Campos de tempo são sempre separados (horas, minutos, segundos): o teclado numérico do iPhone não tem ":".
 - Comparações de peso se revezam a cada dia (`sementeDoDia`), para não repetir sempre a mesma.
 - Toda sessão do plano mostra o ritmo ideal de cada km (`kmDaSessao`, ritmos em `ritmosDe`, ajustáveis).
@@ -28,8 +29,10 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 - Publicar com `npm run publicar` (GitHub Pages, endereço com prefixo `/rumo`). O Netlify não é mais usado.
 - Sem caminhos absolutos para arquivos (`/fonts/...`): usar o prefixo `NEXT_PUBLIC_BASE_PATH`.
 - Janelas (`Sheet`) vão para o `<body>` por portal; nunca prender uma janela fixa dentro de um cartão com animação.
-- Visual (nov/2026): vidro escuro com brilho. Cores e vidros ficam em tokens em `app/globals.css` (`--card-glass`, `--line`, `--s1` a `--s6`); gráficos usam `<defs>` direto dentro do Recharts; a abertura do app (`components/Abertura.tsx`) respeita "reduzir movimento" e a preferência em Mais.
+- Visual (redesenho): azul-marinho calmo, cartões sólidos sem borda luminosa; azul e violeta só como destaque. Cores e vidros ficam em tokens em `app/globals.css` (`--card-glass`, `--line`, `--s1` a `--s6`); gráficos usam `<defs>` direto dentro do Recharts; a abertura do app (`components/Abertura.tsx`) respeita "reduzir movimento" e a preferência em Mais.
 - Peças do painel reutilizáveis ficam em `components/Destaques.tsx` (`StatCard`, `RingTile`, `Ring`, `Pill`, `Brilho`): use nas telas novas em vez de recriar cartões.
+- O código não traz valores pessoais: `DEFAULT_CONFIG` começa zerado; os testes usam dados fictícios próprios.
+- Conferir telas também com 320 px de largura e no tema claro.
 - Não existem treinos pré-definidos: só o treino livre e as rotinas que o usuário criar (`lib/predefinidos.ts` tira os antigos). Não recriar modelos prontos.
 - As cores do dinheiro (seu, quem te deve, pai) são do usuário: usar `--barra-meu`, `--barra-devem`, `--barra-pai` (`lib/cores.ts`), nunca cor fixa nessas partes.
 - Antes de publicar: `npm run check` e `npm run build`.
@@ -38,6 +41,14 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 
 | Data | O que quebrou | Causa | Teste (em `checks/selfcheck.ts`) |
 |---|---|---|---|
+| 2026-11-29 | Na tela pequena os valores do cartão principal, as contas fixas e a legenda da rosca se atropelavam; título longo espremia o "Fechar"; a seta de abrir parecia a letra v | Colunas fixas e estreitas demais; seta escrita como caractere que a fonte não tem | "quatro partes do dinheiro viram duas colunas", "valor e situação da conta fixa ficam um sobre o outro", "título comprido não espreme o Fechar", "a seta de abrir é um desenho" |
+| 2026-11-29 | A janela de uma corrida rolava para o lado | Um trecho final mais rápido que o km mais rápido fazia a barra passar de 100% | "nunca passa de 100%" |
+| 2026-11-29 | Queda aparecia como "▼ -7%" | Seta e sinal de menos juntos | "depois da seta para baixo vai o número sem o sinal" |
+| 2026-11-29 | Cada tecla relia todas as cópias antigas (travadas) e, sem espaço no aparelho, o salvamento falhava | `setData` abria a lista de pontos de volta a cada alteração e não abria mão deles quando faltava espaço | "salvar não relê os pontos de volta a cada alteração", "sem espaço, abre mão de um ponto de volta antes de desistir" |
+| 2026-11-29 | A meta aparecia sempre como "Meta de dezembro" | Mês escrito fixo no texto | "o mês da meta não é fixo" |
+| 2026-11-29 | A trava podia trancar o app para sempre; PIN de 7 ou 8 números acusava erro antes de terminar | Dava para ligar a trava sem PIN nem Face ID; a conferência acusava erro no 6º número | "ligada sem PIN e sem Face ID não tranca", "ainda não acusa erro", "ligar a trava sem PIN pede para criar o PIN" |
+| 2026-11-29 | Rotina criada com nome de treino antigo ("Perna") sumia ao reabrir | A limpeza dos treinos prontos rodava em instalações novas | "a rotina criada por você continua depois de reabrir" |
+| 2026-11-29 | Restaurar backup substituía treino e metas sem perguntar; o código público trazia valores pessoais como padrão | A confirmação só olhava transações; `DEFAULT_CONFIG` tinha números reais | "só treino também conta: restaurar pergunta antes", bloco "início neutro e restauração" |
 | 2026-11-29 | Não dava para digitar os segundos do tempo da corrida no iPhone | O tempo era um campo só ("25:30") com teclado numérico, que não tem dois-pontos | "o tempo tem campo próprio de segundos", "nenhum campo de corrida pede dois-pontos", "cada km tem minutos e segundos" |
 | 2026-11-29 | Os emojis das comparações de peso e das outras telas sumiram | O pedido era tirar emoji só da corrida e foi aplicado no app todo | "toda comparação de peso tem desenho", "corrida sem emoji" |
 | 2026-11-29 | Percursos de corrida cortavam mato, beira d'água e trilho do metrô; Águas Claras cruzava o próprio caminho | Os traçados eram o contorno do terreno no mapa (ou o contorno externo de toda a malha), não uma pista | "o traçado segue as curvas da pista", "parques sem pista mapeada ficam de fora", "volta precisa fechar" |

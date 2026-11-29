@@ -54,7 +54,7 @@ export default function Pai({ month, setMonth }: { month: string; setMonth: (m: 
         <div className="text-[13px] text-ink3">
           {bal > 0 ? "Esse valor está na sua conta, mas é dele." : bal < 0 ? "Esse valor soma ao seu dinheiro." : "Crédito zerado."}
         </div>
-        <div className="grid grid-cols-3 gap-2 mt-4">
+        <div className="grid grid-cols-2 gap-2 mt-4 text-[14px] [&>button]:!px-2 [&>button:last-child]:col-span-2">
           <Button onClick={() => setMode("in")}>Ele me passou</Button>
           <Button onClick={() => setMode("out")}>Paguei por ele</Button>
           <Button onClick={() => setMode("set")}>Definir</Button>
@@ -109,7 +109,7 @@ export default function Pai({ month, setMonth }: { month: string; setMonth: (m: 
             <button key={e.id} className="w-full flex items-center gap-3 py-2.5 text-left"
               onClick={() => confirm(`Apagar “${e.description}”?`) && update((dd) => fatherDelete(dd, e.id))}>
               <span className="flex-1 min-w-0">
-                <span className="block truncate">{e.description}</span>
+                <span className="line-clamp-2 leading-snug break-words">{e.description}</span>
                 <span className="block text-[13px] text-ink3">{new Date(e.date + "T12:00:00").toLocaleDateString("pt-BR")} · saldo <Money v={e.balanceAfter} /></span>
               </span>
               <Money v={e.amount} signed className={e.amount > 0 ? "text-ok" : ""} />

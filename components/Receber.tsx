@@ -1,5 +1,7 @@
 "use client";
 
+import { Icone } from "./Icones";
+
 import { useState } from "react";
 import { brl, localDay } from "@/lib/format";
 import { addReceivable, deleteReceivable, payReceivable, receivableLeft, receivablesOpen, useData } from "@/lib/store";
@@ -19,12 +21,12 @@ export function ReceberCard() {
   return (
     <>
       <Card className="mt-3 flex items-center gap-3" onClick={() => setOpen(true)}>
-        <span className="w-10 h-10 rounded-full bg-fill grid place-items-center text-lg" aria-hidden>🫴</span>
+        <span className="ic-quadro w-10 h-10" style={{ ["--cor" as string]: "var(--barra-devem)" }}><Icone n="dinheiro" /></span>
         <span className="flex-1">
           <span className="block font-semibold">Te devem <Money v={total} /></span>
           <span className="block text-[13px] text-ink3">{pessoas} pessoa{pessoas === 1 ? "" : "s"} · toque para ver ou marcar pago</span>
         </span>
-        <span className="text-ink3 text-xl" aria-hidden>›</span>
+        <span className="text-ink3"><Icone n="seta" tam={16} /></span>
       </Card>
       {open && <ReceberSheet onClose={() => setOpen(false)} />}
     </>
@@ -61,7 +63,7 @@ export function ReceberSheet({ onClose }: { onClose: () => void }) {
             {lista.map((r, i) => (
               <div key={r.id} className={`flex items-center gap-2 py-2.5 ${i ? "border-t border-line" : ""}`}>
                 <span className="flex-1 min-w-0">
-                  <span className="block truncate">{r.description || "Sem descrição"}</span>
+                  <span className="line-clamp-2 leading-snug break-words">{r.description || "Sem descrição"}</span>
                   <span className="block text-[12px] text-ink3">
                     desde {dataBR(r.date)}
                     {r.payments.length ? <> · pagou <Money v={r.amount - receivableLeft(r)} /> de <Money v={r.amount} /></> : null}
@@ -83,7 +85,7 @@ export function ReceberSheet({ onClose }: { onClose: () => void }) {
             {[...pagos].reverse().map((r, i) => (
               <div key={r.id} className={`flex items-center gap-2 py-2.5 ${i ? "border-t border-line" : ""}`}>
                 <span className="flex-1 min-w-0">
-                  <span className="block truncate">{r.person} · {r.description || "Sem descrição"}</span>
+                  <span className="line-clamp-2 leading-snug break-words">{r.person} · {r.description || "Sem descrição"}</span>
                   <span className="block text-[12px] text-ok">pago em {dataBR(r.payments[r.payments.length - 1]?.date ?? r.date)}</span>
                 </span>
                 <Money v={r.amount} className="text-ink2" />

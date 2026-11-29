@@ -1,29 +1,29 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { catIcon, catName } from "@/lib/categories";
-import { brl, brl0, daysInMonth, monthName, shiftMonth } from "@/lib/format";
+import { catName, typeOf } from "@/lib/categories";
+import { brl, brl0, daysInMonth, localDay, monthName, shiftMonth } from "@/lib/format";
 import { computeScenarios } from "@/lib/projections";
-import { typeOf } from "@/lib/categories";
 import { byCategory, cumulative, envelopes, fluxoDoMes, isMyVariableSpend, ofMonth, variableSpend } from "@/lib/stats";
-import { billPaid, categoryTable, priceChanges, recurringSuggestions, safeToSpend } from "@/lib/insights";
-import { saveBackup } from "@/lib/backup";
-import { billActive, cdbNet, changesSinceBackup, fatherPending, moneyParts, cdbPerDay, dismissPrice, dismissRecurring, fatherBalance, monthKey, myMoney, parcela, projectionInput, toggleBillPaid, update, useData } from "@/lib/store";
+import { billPaid, categoryTable, netWorthHistory, priceChanges, recurringSuggestions, safeToSpend } from "@/lib/insights";
+import { saveBackup, temDados } from "@/lib/backup";
+import { billActive, cdbNet, changesSinceBackup, fatherPending, moneyParts, cdbPerDay, dismissPrice, dismissRecurring, monthKey, parcela, projectionInput, toggleBillPaid, update, useData } from "@/lib/store";
+import { fitOf, weekStats } from "@/lib/life";
+import { metasEmDestaque } from "@/lib/metas";
 import type { Data, Tx } from "@/lib/types";
-import { cdbRende, cdbSerie } from "@/lib/cdb";
 import { Bars3D, CategoryBars, CategoryDonut, CumulativeChart, FluxoChart, type CatDatum } from "./charts";
-import { StatCard } from "./Destaques";
 import { CoresSheet } from "./Cores";
-import { fatiasDoDinheiro } from "@/lib/cores";
 import { noLucroAlvo, posicao } from "@/lib/cripto";
 import { TxList, TxRow, TxSheet } from "./Tx";
 import Revisar from "./Revisar";
 import { ReceberCard } from "./Receber";
-import { act, Button, Card, Icons, Money, MonthSwitcher, Progress, Section, Segmented, Sheet, Tilt, toast } from "./ui";
+import { IconeCategoria, IconeMeta } from "./Marca";
+import { Icone, type NomeIcone } from "./Icones";
+import { act, Button, Card, Expandir, Money, MonthSwitcher, Progress, Section, Segmented, Sheet, toast } from "./ui";
 
-export default function Home({ month, setMonth, hidden, setHidden, goExtrato, goMeta, goCdb, goPai }: {
+export default function Home({ month, setMonth, hidden, setHidden, goExtrato, goMeta, goCdb, goPai, goTreino, goMais }: {
   month: string; setMonth: (m: string) => void; hidden: boolean; setHidden: (h: boolean) => void;
-  goExtrato: () => void; goMeta: () => void; goCdb: () => void; goPai: () => void;
+  goExtrato: () => void; goMeta: () => void; goCdb: () => void; goPai: () => void; goTreino: () => void; goMais: () => void;
 }) {
   const d = useData();
   const customs = d.config.customCats;
@@ -33,305 +33,203 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
   const [revisar, setRevisar] = useState(false);
   const [explDist, setExplDist] = useState(false);
   const [explMeta, setExplMeta] = useState(false);
+  const [grafico, setGrafico] = useState<"rosca" | "2d" | "3d">(() => { try { const v = localStorage.getItem("grafico-cat"); return v === "2d" || v === "3d" ? v : "rosca"; } catch { return "rosca"; } });
+  const mudaGrafico = (g: "rosca" | "2d" | "3d") => { setGrafico(g); try { localStorage.setItem("grafico-cat", g); } catch { /* ok */ } };
 
-  const pai = fatherBalance(d);
-  const account = d.config.accountBalance;
   const parts = moneyParts(d);
-  const [grafico, setGrafico] = useState<"2d" | "3d">(() => { try { return (localStorage.getItem("grafico-cat") as "2d" | "3d") || "2d"; } catch { return "2d"; } });
-  const mudaGrafico = (g: "2d" | "3d") => { setGrafico(g); try { localStorage.setItem("grafico-cat", g); } catch { /* ok */ } };
   const pendentes = fatherPending(d);
   const meu = parts.total;
   const cenarios = useMemo(() => computeScenarios(projectionInput(d)), [d]);
-  const teto = Math.max(0, cenarios[0].monthlyVariable);
   // a barra de gasto segue o cenário escolhido em Metas (Teto, Seu ritmo ou Econômico)
   const escolhido = (() => { try { return localStorage.getItem("cenario-meta"); } catch { return null; } })();
   const cen = cenarios.find((c) => c.key === escolhido) ?? cenarios[0];
+  const teto = Math.max(0, cenarios[0].monthlyVariable);
   const limite = Math.max(0, cen.monthlyVariable);
-  const monthTxs = ofMonth(d.txs, month);
+  const nomeLimite = cen.key === "teto" ? "Teto do mês" : `Limite · ${cen.label}`;
+  const monthTxs = useMemo(() => ofMonth(d.txs, month), [d.txs, month]);
   const spent = variableSpend(monthTxs);
   const prev = shiftMonth(month, -1);
-  const prevSpent = variableSpend(ofMonth(d.txs, prev));
+  const prevSpent = useMemo(() => variableSpend(ofMonth(d.txs, prev)), [d.txs, prev]);
   const isNow = month === monthKey();
   const daysLeft = isNow ? daysInMonth(month) - new Date().getDate() + 1 : 0;
-  const review = d.txs.filter((t) => t.review).length;
-  const staleDays = d.config.balanceDate ? Math.floor((Date.now() - Date.parse(d.config.balanceDate)) / 86400000) : null;
-  const perDay = cdbPerDay(d);
-  const cdb = cdbNet(d);
-  const goalPct = Math.min(100, Math.round((meu / (d.config.goalAmount || 1)) * 100));
+  const review = useMemo(() => d.txs.filter((t) => t.review).length, [d.txs]);
+  // variação do "meu dinheiro" contra o fim do mês passado (refeito pelo extrato)
+  const variacao = useMemo(() => {
+    const h = netWorthHistory(d, 2);
+    return h.length > 1 && h[0].value > 0 ? Math.round(((h[h.length - 1].value - h[0].value) / h[0].value) * 1000) / 10 : null;
+  }, [d]);
 
-  // Top 5 categorias + "Outros", para as barras e a rosca.
+  // Top 5 categorias + "Outros", para a rosca e as barras.
   const cats: CatDatum[] = useMemo(() => {
-    const all = byCategory(monthTxs).map((c) => ({ key: c.key, name: catName(c.key, customs), icon: catIcon(c.key, customs), value: Math.round(c.value) }));
+    const all = byCategory(monthTxs).map((c) => ({ key: c.key, name: catName(c.key, customs), icon: catName(c.key, customs).slice(0, 4), value: Math.round(c.value) }));
     if (all.length <= 6) return all;
     const rest = all.slice(5).reduce((s, c) => s + c.value, 0);
-    return [...all.slice(0, 5), { key: "__outros", name: "Outros", icon: "•••", value: Math.round(rest) }];
+    return [...all.slice(0, 5), { key: "__outros", name: "Outros", icon: "Outr", value: Math.round(rest) }];
   }, [monthTxs, customs]);
 
   const tabela = useMemo(() => categoryTable(d.txs, month), [d.txs, month]);
   const fluxo = useMemo(() => fluxoDoMes(d.txs, month, isNow), [d.txs, month, isNow]);
-  const fluxoAnt = useMemo(() => fluxoDoMes(d.txs, prev, false), [d.txs, prev]);
-  const pctVs = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
-  const cdbMes = useMemo(() => { try { return cdbRende(d)[2]?.liquido ?? 0; } catch { return 0; } }, [d]);
-  const cdbSpark = useMemo(() => { try { return cdbSerie(d).slice(-30).map((s) => s.bruto); } catch { return []; } }, [d]);
   const abrirCat = (k: string) => (k === "__outros" ? setTodas(true) : setCat(k));
   const livre = isNow ? safeToSpend(d, teto) : null;
-  const alteracoes = changesSinceBackup();
-  const backupDias = d.lastBackup ? Math.floor((Date.now() - Date.parse(d.lastBackup)) / 86400000) : null;
   const alertas = isNow ? envelopes(d, month, teto).filter((e) => e.budget > 0 && e.spent >= e.budget * (d.config.prefs.alertPct / 100)) : [];
-
-  const recent = [...d.txs].filter((t) => t.category !== "pay_card").sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
+  const recent = useMemo(() => [...d.txs].filter((t) => t.category !== "pay_card").sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5), [d.txs]);
   const spentDiff = prevSpent ? Math.round(((spent - prevSpent) / prevSpent) * 100) : null;
+  const nome = d.config.prefs.name;
 
   return (
     <div>
-      {/* Saudação e saldo, centralizados, como na referência */}
-      <header className="flex items-center justify-between pt-4 pb-3">
-        <h1 className="text-[26px] font-extrabold leading-tight">
-          Bem-vindo de volta,<br />{d.config.prefs.name || "você"}! <span aria-hidden>👋</span>
-        </h1>
-        <span className="w-11 h-11 shrink-0 rounded-full bg-brand text-onbrand grid place-items-center font-bold">{(d.config.prefs.name || "?").slice(0, 2).toUpperCase()}</span>
+      <header className="flex items-center justify-between gap-3 pt-3 pb-3">
+        <div className="min-w-0">
+          <h1 className="text-[24px] font-bold leading-tight truncate">Olá{nome ? `, ${nome}` : ""}!</h1>
+          <p className="text-[14px] text-ink2">Que tal evoluir hoje?</p>
+        </div>
+        <button onClick={goMais} aria-label="Abrir Mais" className="w-11 h-11 shrink-0 rounded-full btn-primary grid place-items-center font-bold">
+          {nome ? nome.slice(0, 2).toUpperCase() : <Icone n="usuario" tam={20} />}
+        </button>
       </header>
 
-      {d.txs.length > 0 && alteracoes > 0 && (backupDias === null || backupDias >= d.config.prefs.backupDays || alteracoes >= 10) && (
-        <Card className="mb-3 flex items-center gap-3 !py-3">
-          <span className="text-xl" aria-hidden>💾</span>
-          <span className="flex-1 text-[14px]">
-            <span className="block font-semibold">{backupDias === null ? "Você nunca salvou backup" : `Último backup há ${backupDias} dia${backupDias === 1 ? "" : "s"}`}</span>
-            <span className="block text-ink3">{alteracoes} alteraç{alteracoes === 1 ? "ão" : "ões"} ainda fora do backup.</span>
-          </span>
-          <Button tone="primary" className="!h-9 !px-3 text-[14px]" onClick={async () => (await saveBackup()) && toast("Backup salvo")}>Salvar</Button>
-        </Card>
-      )}
+      <AvisoBackup d={d} />
 
-      <Tilt><div className="hero card p-5 text-center">
-        <div className="flex items-center justify-center gap-2 text-white/70 text-[14px]">
+      <div className="hero card p-4">
+        <div className="flex items-center gap-2 text-white/75 text-[14px] font-medium">
           Meu dinheiro total
-          <button aria-label={hidden ? "Mostrar valores" : "Esconder valores"} onClick={() => setHidden(!hidden)} className="text-white/70">
-            {hidden ? Icons.eyeOff : Icons.eye}
+          <button aria-label={hidden ? "Mostrar valores" : "Esconder valores"} onClick={() => setHidden(!hidden)} className="grid place-items-center w-9 h-9 -my-2 text-white/80">
+            <Icone n={hidden ? "olhoFechado" : "olho"} tam={19} />
           </button>
         </div>
-        <Money v={meu} count className="block text-[40px] leading-tight font-extrabold" />
-        <div className="text-[13px] text-white/70">
-          {staleDays === null ? "Importe um extrato para começar"
-            : `Saldo do extrato de ${new Date(d.config.balanceDate + "T12:00:00").toLocaleDateString("pt-BR")}`}
-          {staleDays !== null && staleDays > 7 ? " ⚠︎" : ""}
-        </div>
-
-        {/* A barra do dinheiro: seu, do pai e a receber, nas cores que você escolher */}
-        <SplitBar account={account} pai={pai} pessoas={parts.pessoas} />
-
-        <div className="grid grid-cols-2 gap-3 mt-4 text-left">
-          <div className="rounded-2xl bg-white/[.07] border border-white/[.14] p-3">
-            <div className="text-[12px] text-white/70">Disponível agora</div>
-            <Money v={parts.disponivel} className="font-bold" />
-            <div className="text-[12px] text-white/70">
-              na conta, só seu{parts.fatura > 0 ? <>, já sem a fatura de <Money v={parts.fatura} /></> : ""}
-            </div>
-          </div>
-          <button onClick={goCdb} className="rounded-2xl bg-white/[.07] border border-white/[.14] p-3 text-left block w-full min-w-0">
-            <div className="text-[12px] text-white/70">CDB {d.config.cdb.pctCdi ? `· ${d.config.cdb.pctCdi}% CDI` : ""}</div>
-            <Money v={cdb.liquido} className="font-bold" />
-            <div className="text-[12px] text-white/70">
-              líquido de IR · bruto <Money v={cdb.bruto} />
-            </div>
-            {perDay > 0 && (
-              <div className="text-[12px] text-white/70">
-                rende <Money v={perDay} />/dia útil
-              </div>
-            )}
-          </button>
-          {parts.cripto > 0 && (
-            <button onClick={goCdb} className="rounded-2xl bg-white/[.07] border border-white/[.14] p-3 col-span-2 text-left">
-              <div className="text-[12px] text-white/70">Cripto</div>
-              <Money v={parts.cripto} className="font-bold" />
-              <div className="text-[12px] text-white/70">valor das moedas pelo último preço anotado</div>
-            </button>
-          )}
-          {parts.paiGuardado > 0 && (
-            <button onClick={goPai} className="rounded-2xl bg-white/[.07] border border-white/[.14] p-3 col-span-2 text-left">
-              <div className="text-[12px] text-white/70 flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ background: "var(--barra-pai)" }} aria-hidden />Você deve ao seu pai</div>
-              <Money v={parts.paiGuardado} className="font-bold" />
-              <div className="text-[12px] text-white/70">está na sua conta, mas é dele: fica fora do total</div>
-            </button>
-          )}
-          {parts.aReceber > 0 && (
-            <div className="rounded-2xl bg-white/[.07] border border-white/[.14] p-3 col-span-2">
-              <div className="text-[12px] text-white/70 flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ background: `var(--barra-${parts.pessoas > 0 ? "devem" : "pai"})` }} aria-hidden />A receber</div>
-              <Money v={parts.aReceber} className="font-bold" />
-              <div className="text-[12px] text-white/70">
-                {[parts.doPai > 0 ? <span key="p">seu pai te deve <Money v={parts.doPai} /></span> : null,
-                  parts.pessoas > 0 ? <span key="o">outras pessoas <Money v={parts.pessoas} /></span> : null]
-                  .filter(Boolean).reduce<React.ReactNode[]>((acc, x, i) => (i ? [...acc, " · ", x] : [x]), [])}
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="text-[12px] text-white/60 mt-3">
-          Total = disponível + CDB líquido{parts.cripto > 0 ? " + cripto" : ""}{parts.aReceber > 0 ? " + a receber" : ""}.
-        </div>
-      </div></Tilt>
-
-      {pendentes.length > 0 && (
-        <Card className="mt-3 flex items-center gap-3" onClick={goPai}>
-          <span className="w-10 h-10 rounded-full bg-fill grid place-items-center text-lg" aria-hidden>👨</span>
-          <span className="flex-1 text-[14px]">
-            <span className="block font-semibold">{pendentes.length} lançamento{pendentes.length === 1 ? "" : "s"} do seu pai fora do crédito dele</span>
-            <span className="block text-ink3">Enquanto não entrarem, o que ele te deve (ou você guarda dele) não aparece no total. Toque para acertar.</span>
-          </span>
-          <span className="text-ink3 text-xl" aria-hidden>›</span>
-        </Card>
-      )}
-
-      <div className="flex items-center justify-between mt-6 mb-2 px-1">
-        <h2 className="text-[20px] font-semibold">No mês</h2>
-        <MonthSwitcher month={month} onChange={setMonth} max={monthKey()} />
-      </div>
-
-      <Card>
-        <div className="flex items-baseline justify-between">
-          <span className="text-ink2 text-[15px]">Gasto variável</span>
-          <span className="text-ink3 text-[13px]">teto {hidden ? "••••" : brl0(teto)}</span>
-        </div>
-        <div className="flex items-baseline gap-2">
-          <Money v={spent} className="text-[28px] font-extrabold" />
-          {spentDiff !== null && !hidden && (
-            <span className={`text-[13px] font-semibold ${spentDiff > 0 ? "text-alert" : "text-ok"}`}>
-              {spentDiff > 0 ? "▲" : "▼"} {Math.abs(spentDiff)}% vs {monthName(prev).toLowerCase()}
+        <div className="flex items-baseline justify-between gap-2 flex-wrap">
+          <Money v={meu} count className="text-[34px] leading-tight font-extrabold" />
+          {variacao !== null && !hidden && (
+            <span className={`text-[13px] font-semibold ${variacao >= 0 ? "text-[#4ade9f]" : "text-[#ff8b9b]"}`}>
+              {variacao >= 0 ? "▲ +" : "▼ "}{Math.abs(variacao).toLocaleString("pt-BR")}% no mês
             </span>
           )}
         </div>
-        <div className="mt-2"><Progress value={spent} max={teto} /></div>
-        <div className={`text-[13px] mt-2 ${spent > teto ? "text-alert font-medium" : "text-ink2"}`}>
-          {spent > teto
-            ? <>⚠︎ Passou do teto em <Money v={spent - teto} /></>
-            : isNow
-              ? <>Sobram <Money v={teto - spent} /> do teto · {daysLeft} dia{daysLeft === 1 ? "" : "s"} até o fim do mês</>
-              : <>Ficou <Money v={teto - spent} /> abaixo do teto</>}
+        <SplitBar d={d} />
+        {parts.paiGuardado > 0 && (
+          <button onClick={goPai} className="mt-1.5 w-full flex items-center gap-2 min-h-[36px] text-left text-[13px] font-medium" style={{ color: "var(--barra-pai)" }}>
+            <Icone n="atencao" tam={17} />
+            <span className="flex-1">Você deve ao seu pai: <Money v={parts.paiGuardado} /></span>
+            <Icone n="seta" tam={15} />
+          </button>
+        )}
+        <Expandir titulo={<span className="text-[12px] text-white/70 font-medium">{d.config.balanceDate ? `Saldo do extrato de ${new Date(d.config.balanceDate + "T12:00:00").toLocaleDateString("pt-BR")}` : "Importe um extrato para começar"}</span>} className="mt-2 [&>button]:text-white/70">
+          <ComoCalcula d={d} />
+        </Expandir>
+      </div>
+
+      <div className="flex items-center justify-between mt-5 mb-2 px-1">
+        <h2 className="text-[17px] font-semibold">No mês</h2>
+        <MonthSwitcher month={month} onChange={setMonth} max={monthKey()} />
+      </div>
+      <Card onClick={() => setExplMeta(true)}>
+        <div className="flex items-stretch gap-3">
+          <div className="flex-1 min-w-0">
+            <div className="text-[13px] text-ink2">Gasto no dia a dia</div>
+            <div className="num leading-tight">
+              <Money v={spent} className="text-[22px] font-bold" />
+              <span className="text-[14px] text-link font-semibold"> de {hidden ? "••••" : brl0(limite)}</span>
+            </div>
+            <div className="mt-2"><Progress value={spent} max={limite} /></div>
+          </div>
+          <div className="rounded-2xl bg-fill px-3 py-2 text-right grid content-center shrink-0 max-w-[45%]">
+            <Money v={limite - spent >= 0 ? limite - spent : spent - limite} className={`text-[17px] font-bold ${limite - spent < 0 ? "text-alert" : ""}`} />
+            <div className="text-[11px] text-ink2">{limite - spent < 0 ? "acima do limite" : isNow ? "para gastar" : "sobraram"}</div>
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-2 mt-2 text-[12px] text-ink3">
+          <span className="truncate">{nomeLimite}{spentDiff !== null && !hidden ? ` · ${spentDiff > 0 ? "+" : ""}${spentDiff}% vs ${monthName(prev).toLowerCase()}` : ""}</span>
+          {isNow && <span className="shrink-0 flex items-center gap-1"><Icone n="relogio" tam={13} />{daysLeft} dia{daysLeft === 1 ? "" : "s"}</span>}
         </div>
       </Card>
 
       {livre && (
         <Card className="mt-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-ink2 text-[15px]">Dá para gastar hoje</span>
-            <span className="text-ink3 text-[13px]">até <Money v={livre.livre} /> no mês</span>
+          <div className="flex items-center gap-3">
+            <span className="ic-quadro w-11 h-11" style={{ ["--cor" as string]: "var(--ok)" }}><Icone n="carteira" /></span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-[13px] text-ink2">Dá para gastar hoje</span>
+              <Money v={livre.porDia} className="block text-[24px] leading-tight font-bold text-ok" />
+            </span>
+            <span className="text-right text-[12px] text-ink3 shrink-0">no mês, até<br /><Money v={livre.livre} className="text-ink2 font-semibold" /></span>
           </div>
-          <Money v={livre.porDia} className="block text-[28px] font-extrabold text-ok" />
-          <div className="text-[13px] text-ink2">
+          <p className="text-[12px] text-ink3 mt-2">
             {livre.pelaConta
-              ? <>Limitado pelo que tem na conta{livre.aPagar ? <>, já separando <Money v={livre.aPagar} /> de contas e parcelas</> : ""}.</>
+              ? <>Limitado pelo que há na conta{livre.aPagar ? <>, já separando <Money v={livre.aPagar} /> de contas e parcelas</> : ""}.</>
               : livre.aPagar
                 ? <>Contas e parcelas a pagar (<Money v={livre.aPagar} />) já estão separadas.</>
-                : "Cabe no teto e na conta."}
-          </div>
-          {staleDays !== null && staleDays > 7 && (
-            <div className="text-[13px] text-alert mt-1">⚠︎ O último extrato é de {staleDays} dias atrás: importe o novo para esse número valer.</div>
-          )}
+                : "Cabe no limite e na conta."}
+            {d.config.balanceDate && Date.now() - Date.parse(d.config.balanceDate) > 8 * 86400000 && <span className="text-alert"> O extrato está desatualizado: importe o novo.</span>}
+          </p>
         </Card>
       )}
 
-      {/* destaques do mês, no estilo dos painéis: ícone com brilho, valor, variação e mini gráfico */}
-      <div className="grid grid-cols-2 gap-3 mt-3">
-        <StatCard id="gastos" cor="var(--s2)" label={`Gastos em ${monthName(month).toLowerCase()}`} valor={fluxo.saidas} delta={pctVs(fluxo.saidas, fluxoAnt.saidas)} bomSeSobe={false}
-          spark={fluxo.dias.map((x) => x.saidas)} icone={<path d="M12 5v14M6 13l6 6 6-6" />} />
-        <StatCard id="entradas" cor="var(--s3)" label="Entradas do mês" valor={fluxo.entradas} delta={pctVs(fluxo.entradas, fluxoAnt.entradas)} bomSeSobe
-          spark={fluxo.dias.map((x) => x.entradas)} icone={<path d="M12 19V5M6 11l6-6 6 6" />} />
-        <StatCard id="sobra" cor="var(--s1)" label="Sobra do mês" valor={fluxo.sobra} signed delta={pctVs(fluxo.sobra, fluxoAnt.sobra)} bomSeSobe
-          spark={fluxo.dias.map((x) => x.entradas - x.saidas)} icone={<path d="M5 20V10M12 20V4M19 20v-7" />} />
-        <StatCard id="cdbmes" cor="var(--s4)" label="CDB rende por mês" valor={cdbMes} delta={null} nota="por mês, sem IR"
-          spark={cdbSpark} icone={<path d="M3 17l6-6 4 4 8-8M15 7h6v6" />} />
-      </div>
+      <MetasPrioritarias d={d} goMeta={goMeta} />
+      <TreinoDaSemana d={d} goTreino={goTreino} />
 
-      {fluxo.dias.length > 1 && (
-        <>
-          <Section>Fluxo de caixa</Section>
-          <Card>
-            <FluxoChart data={fluxo.dias} />
-            <div className="grid grid-cols-3 gap-2 mt-2 text-center text-[12px] text-ink3">
-              <span>Entradas<br /><Money v={fluxo.entradas} className="text-ink font-semibold text-[14px]" /></span>
-              <span>Saídas<br /><Money v={fluxo.saidas} className="text-ink font-semibold text-[14px]" /></span>
-              <span>Sobra<br /><Money v={fluxo.sobra} signed className="text-ink font-semibold text-[14px]" /></span>
-            </div>
-          </Card>
-        </>
+      {pendentes.length > 0 && (
+        <Atalho icone="usuario" cor="var(--pai)" onClick={goPai} titulo={`${pendentes.length} lançamento${pendentes.length === 1 ? "" : "s"} do seu pai fora do crédito`} texto="Enquanto não entrarem, o total não mostra a conta entre vocês. Toque para acertar." />
       )}
-
+      {review > 0 && (
+        <Atalho icone="interrogacao" cor="var(--s2)" onClick={() => setRevisar(true)} titulo={`${review} para revisar`} texto="Uma por vez, arrastando. O app aprende." />
+      )}
       <ReceberCard />
-
       {noLucroAlvo(d).length > 0 && (
-        <Card className="mt-3 flex items-center gap-3" onClick={goCdb}>
-          <span className="w-10 h-10 rounded-full bg-fill grid place-items-center text-lg" aria-hidden>🎯</span>
-          <span className="flex-1">
-            <span className="block font-semibold">Meta de lucro batida</span>
-            <span className="block text-[13px] text-ink3">{noLucroAlvo(d).map((c) => `${c.symbol} ${posicao(c).pct.toLocaleString("pt-BR")}%`).join(" · ")}</span>
-          </span>
-          <span className="text-ink3 text-xl" aria-hidden>›</span>
-        </Card>
+        <Atalho icone="trofeu" cor="var(--ok)" onClick={goCdb} titulo="Meta de lucro batida" texto={noLucroAlvo(d).map((c) => `${c.symbol} ${posicao(c).pct.toLocaleString("pt-BR")}%`).join(" · ")} />
       )}
 
       {alertas.length > 0 && (
         <Card className="mt-3" onClick={goMeta}>
-          <div className="text-[15px] font-semibold mb-2">Envelopes no limite</div>
+          <div className="text-[15px] font-semibold mb-2">Áreas no limite</div>
           {alertas.map((e) => {
             const pct = Math.round((e.spent / e.budget) * 100);
             return (
               <div key={e.id} className="mb-2">
                 <div className="flex justify-between text-[14px] mb-1">
-                  <span>{e.label}</span>
-                  <span className={pct >= 100 ? "text-alert font-semibold" : "text-ink2"}>{pct >= 100 ? "⚠︎ " : ""}{pct}%</span>
+                  <span className="truncate">{e.label}</span>
+                  <span className={pct >= 100 ? "text-alert font-semibold" : "text-ink2"}>{pct}%</span>
                 </div>
                 <Progress value={e.spent} max={e.budget} />
               </div>
             );
           })}
-          <div className="text-[13px] text-link font-semibold">Remanejar em Meta ›</div>
+          <div className="text-[13px] text-link font-semibold">Remanejar em Metas ›</div>
         </Card>
+      )}
+
+      {fluxo.dias.length > 1 && (fluxo.entradas > 0 || fluxo.saidas > 0) && (
+        <>
+          <Section>Fluxo de caixa</Section>
+          <Card>
+            <div className="grid grid-cols-3 gap-2 text-[12px] text-ink3 mb-2">
+              <span>Entradas<Money v={fluxo.entradas} className="block text-ok font-bold text-[clamp(12px,3.7vw,14px)]" /></span>
+              <span>Saídas<Money v={fluxo.saidas} className="block text-ink font-bold text-[clamp(12px,3.7vw,14px)]" /></span>
+              <span className="text-right">Sobra<Money v={fluxo.sobra} signed className="block text-ink font-bold text-[clamp(12px,3.7vw,14px)]" /></span>
+            </div>
+            <FluxoChart data={fluxo.dias} />
+          </Card>
+        </>
       )}
 
       {cats.length > 0 && (
         <>
-          <Section action={<Segmented value={grafico} onChange={mudaGrafico} options={[{ value: "2d", label: "Barras" }, { value: "3d", label: "3D" }]} />}>Gasto por categoria</Section>
-          <Card>
+          <Section>Gasto por categoria</Section>
+          <Segmented value={grafico} onChange={mudaGrafico} options={[{ value: "rosca", label: "Rosca" }, { value: "2d", label: "Barras" }, { value: "3d", label: "3D" }]} />
+          <Card className="mt-2">
             {grafico === "3d"
-              ? <Bars3D name="Gasto por categoria" fmt={brl0} explica="Gasto do dia a dia no mês: cada barra é uma categoria (o ícone embaixo) e a altura é quanto você gastou nela." data={cats.map((c) => ({ label: c.icon, nome: c.name, value: c.value }))} />
-              : <CategoryBars data={cats} onSelect={abrirCat} />}
-            <CatRows rows={tabela.slice(0, 5)} customs={customs} hidden={hidden} onOpen={setCat} />
-            {tabela.length > 5 && (
-              <button onClick={() => setTodas(true)} className="w-full text-link font-semibold text-[15px] pt-2">
-                Ver todas as {tabela.length} categorias ›
-              </button>
-            )}
+              ? <Bars3D name="Gasto por categoria" fmt={brl0} explica="Gasto do dia a dia no mês: cada barra é uma categoria (o começo do nome embaixo) e a altura é quanto você gastou nela." data={cats.map((c) => ({ label: c.icon, nome: c.name, value: c.value }))} />
+              : grafico === "2d" ? <CategoryBars data={cats} onSelect={abrirCat} />
+              : <CategoryDonut data={cats} onSelect={abrirCat} />}
+            <div className="mt-2"><CatRows rows={tabela.slice(0, 4)} customs={customs} hidden={hidden} onOpen={setCat} /></div>
+            <div className="flex justify-between gap-2 pt-2">
+              <button onClick={() => setTodas(true)} className="text-link font-semibold text-[14px]">Ver as {tabela.length} categorias</button>
+              <button onClick={() => setExplDist(true)} className="text-link font-semibold text-[14px]">Para onde foi</button>
+            </div>
           </Card>
-
-          <div className="flex flex-col gap-3 mt-3">
-            <Card onClick={() => setExplDist(true)}>
-              <div className="text-[15px] font-semibold mb-1 flex justify-between">Distribuição <span className="text-ink3" aria-hidden>›</span></div>
-              <CategoryDonut data={cats} onSelect={() => setExplDist(true)} />
-            </Card>
-            <Card onClick={() => setExplMeta(true)}>
-              <div className="text-[15px] font-semibold mb-3 flex justify-between">Metas <span className="text-ink3" aria-hidden>›</span></div>
-              <Goal label="Meta de dezembro" pct={goalPct} color="var(--meta)" />
-              <Goal label={cen.key === "teto" ? "Teto do mês" : `Limite · ${cen.label}`} pct={limite ? Math.min(100, Math.round((spent / limite) * 100)) : spent > 0 ? 100 : 0} color="var(--meu)" over={spent > limite} />
-              <div className="text-[13px] text-ink3 mt-3">
-                Faltam <Money v={Math.max(0, d.config.goalAmount - meu)} /> para a meta.
-              </div>
-            </Card>
-          </div>
         </>
       )}
 
-      {review > 0 && (
-        <Card className="mt-3 flex items-center gap-3" onClick={() => setRevisar(true)}>
-          <span className="w-10 h-10 rounded-full bg-fill grid place-items-center text-lg" aria-hidden>❔</span>
-          <span className="flex-1">
-            <span className="block font-semibold">{review} para revisar</span>
-            <span className="block text-[13px] text-ink3">Uma por vez, arrastando. O app aprende.</span>
-          </span>
-          <span className="text-ink3 text-xl" aria-hidden>›</span>
-        </Card>
-      )}
-
-      <Section action={<button onClick={goExtrato} className="text-link text-[15px] font-semibold">Ver tudo</button>}>
+      <Section action={<button onClick={goExtrato} className="text-link text-[14px] font-semibold">Ver tudo</button>}>
         Últimas transações
       </Section>
       {recent.length ? (
@@ -342,13 +240,16 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
         <Card className="text-ink2">Nada lançado ainda. Use o + ou importe o extrato em Mais.</Card>
       )}
 
-      <Section>Gasto acumulado</Section>
-      <Card>
-        <CumulativeChart data={cumulative(d.txs, month, prev, isNow)} teto={teto} labels={[monthName(month), monthName(prev)]} />
-      </Card>
-
       <FixedBills d={d} month={month} />
       {isNow && <Sugestoes d={d} />}
+
+      {d.txs.length > 0 && (
+        <Card className="mt-4">
+          <Expandir titulo="Gasto acumulado no mês">
+            <div className="pt-2"><CumulativeChart data={cumulative(d.txs, month, prev, isNow)} teto={teto} labels={[monthName(month), monthName(prev)]} /></div>
+          </Expandir>
+        </Card>
+      )}
 
       <Sheet open={!!cat} onClose={() => setCat(null)} title={cat ? `${catName(cat, customs)} · ${monthName(month)}` : ""}>
         {cat && <TxList txs={monthTxs.filter((t) => t.category === cat && t.amount < 0)} onOpen={(t) => { setCat(null); setOpen(t); }} />}
@@ -364,11 +265,111 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
           onCat={(k) => { setExplDist(false); setCat(k); }} />
       </Sheet>
       <Sheet open={explMeta} onClose={() => setExplMeta(false)} title="Suas metas">
-        <ExplicaMetas meu={meu} alvo={d.config.goalAmount} teto={limite} nome={cen.key === "teto" ? "Teto do mês" : `Limite do mês · ${cen.label}`} spent={spent} isNow={isNow} daysLeft={daysLeft}
+        <ExplicaMetas meu={meu} alvo={d.config.goalAmount} prazo={d.config.goalDeadline} teto={limite} nome={cen.key === "teto" ? "Teto do mês" : `Limite do mês · ${cen.label}`} spent={spent} isNow={isNow} daysLeft={daysLeft}
           onVer={() => { setExplMeta(false); goMeta(); }} />
       </Sheet>
       <TxSheet tx={open} onClose={() => setOpen(null)} />
       {revisar && <Revisar onClose={() => setRevisar(false)} />}
+    </div>
+  );
+}
+
+/** Backup em dia (com o horário) ou pendente (com o botão). */
+function AvisoBackup({ d }: { d: Data }) {
+  if (!temDados(d)) return null;
+  const mudancas = changesSinceBackup();
+  const dias = d.lastBackup ? Math.floor((Date.now() - Date.parse(d.lastBackup)) / 86400000) : null;
+  const pendente = dias === null || (mudancas > 0 && (dias >= d.config.prefs.backupDays || mudancas >= 10));
+  const quando = d.lastBackup ? new Date(d.lastBackup) : null;
+  const hora = quando?.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const dia = quando ? (localDay(quando) === localDay() ? "hoje" : quando.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })) : "";
+  return (
+    <div className="card flex items-center gap-3 px-3 py-2.5 mb-3">
+      <span className="ic-quadro w-10 h-10" style={{ ["--cor" as string]: pendente ? "var(--meta)" : "var(--s4)" }}><Icone n="escudo" /></span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-[14px] font-semibold">{pendente ? "Backup pendente" : "Backup em dia"}</span>
+        <span className="block text-[12px] text-ink3">
+          {quando ? `Última cópia: ${dia} às ${hora}` : "Você ainda não salvou nenhuma cópia"}
+          {pendente && mudancas > 0 ? ` · ${mudancas} alteraç${mudancas === 1 ? "ão" : "ões"} fora` : ""}
+        </span>
+      </span>
+      {pendente
+        ? <Button tone="primary" className="!h-9 !px-3 text-[13px] shrink-0" onClick={async () => (await saveBackup()) && toast("Backup salvo")}>Salvar</Button>
+        : <span className="text-ok shrink-0"><Icone n="certo" /></span>}
+    </div>
+  );
+}
+
+function Atalho({ icone, cor, titulo, texto, onClick }: { icone: NomeIcone; cor: string; titulo: string; texto: string; onClick: () => void }) {
+  return (
+    <Card className="mt-3 flex items-center gap-3 !py-3" onClick={onClick}>
+      <span className="ic-quadro w-10 h-10" style={{ ["--cor" as string]: cor }}><Icone n={icone} /></span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-[14px] font-semibold">{titulo}</span>
+        <span className="block text-[12px] text-ink3">{texto}</span>
+      </span>
+      <span className="text-ink3 shrink-0"><Icone n="seta" tam={16} /></span>
+    </Card>
+  );
+}
+
+/** As metas que mais importam agora: a de dinheiro com prazo e as duas próximas de vencer. */
+function MetasPrioritarias({ d, goMeta }: { d: Data; goMeta: () => void }) {
+  const lista = metasEmDestaque(d).slice(0, 3);
+  if (!lista.length) return null;
+  return (
+    <>
+      <Section action={<button onClick={goMeta} className="text-link text-[14px] font-semibold">Ver metas</button>}>Metas em foco</Section>
+      <Card onClick={goMeta} className="!py-2">
+        {lista.map((m) => (
+          <div key={m.id} className="flex items-center gap-3 py-2">
+            <IconeMeta m={m} />
+            <span className="flex-1 min-w-0">
+              <span className="flex justify-between gap-2 text-[14px] font-semibold"><span className="leading-snug">{m.titulo}</span><span className="shrink-0">{m.pct}%</span></span>
+              <span className="block mt-1"><Progress value={m.pct} max={100} color={m.cor} /></span>
+              <span className="block text-[12px] text-ink3 mt-1">{m.falta}</span>
+            </span>
+          </div>
+        ))}
+      </Card>
+    </>
+  );
+}
+
+function TreinoDaSemana({ d, goTreino }: { d: Data; goTreino: () => void }) {
+  const ws = weekStats(d);
+  if (!ws.previstos && !fitOf(d).workouts.length) return null;
+  return (
+    <Card className="mt-3 flex items-center gap-3 !py-3" onClick={goTreino}>
+      <span className="ic-quadro w-10 h-10" style={{ ["--cor" as string]: "var(--s4)" }}><Icone n="halter" /></span>
+      <span className="flex-1 min-w-0">
+        <span className="flex justify-between gap-2 text-[14px] font-semibold"><span>Treino da semana</span><span>{ws.previstos ? `${ws.feitos} / ${ws.previstos}` : ws.feitos}</span></span>
+        <span className="block mt-1.5"><Progress value={ws.feitos} max={Math.max(1, ws.previstos)} /></span>
+      </span>
+      <span className="text-ink3 shrink-0"><Icone n="seta" tam={16} /></span>
+    </Card>
+  );
+}
+
+function ComoCalcula({ d }: { d: Data }) {
+  const [cores, setCores] = useState(false);
+  const p = moneyParts(d);
+  const cdb = cdbNet(d);
+  const porDia = cdbPerDay(d);
+  const linha = (t: string, v: number) => <div className="flex justify-between gap-2"><span>{t}</span><Money v={v} className="text-white" /></div>;
+  return (
+    <div className="text-[12px] text-white/75 pt-2 flex flex-col gap-1">
+      {linha("Saldo da conta", p.conta)}
+      {p.paiGuardado > 0 && linha("Menos o que é do seu pai", -p.paiGuardado)}
+      {p.fatura > 0 && linha("Menos a fatura em aberto", -p.fatura)}
+      {linha("CDB bruto", cdb.bruto)}
+      {linha("CDB líquido de IR (entra no total)", cdb.liquido)}
+      {porDia > 0 && linha("O CDB rende por dia útil", porDia)}
+      {p.cripto > 0 && linha("Cripto pelo último preço", p.cripto)}
+      {p.doPai > 0 && linha("Seu pai te deve", p.doPai)}
+      {p.pessoas > 0 && linha("Outras pessoas te devem", p.pessoas)}
+      <button className="self-start underline mt-1" onClick={() => setCores(true)}>Escolher as cores</button>
+      {cores && <CoresSheet onClose={() => setCores(false)} />}
     </div>
   );
 }
@@ -383,9 +384,9 @@ function CatRows({ rows, customs, hidden, onOpen }: {
         const diff = c.prev ? Math.round(((c.value - c.prev) / c.prev) * 100) : null;
         return (
           <button key={c.key} onClick={() => onOpen(c.key)} className="w-full flex items-center gap-3 py-2.5 text-left">
-            <span className="w-9 h-9 shrink-0 rounded-full bg-fill grid place-items-center" aria-hidden>{catIcon(c.key, customs)}</span>
+            <IconeCategoria cat={c.key} tam={36} />
             <span className="flex-1 min-w-0">
-              <span className="block truncate">{catName(c.key, customs)}</span>
+              <span className="block leading-snug">{catName(c.key, customs)}</span>
               <span className={`block text-[12px] ${diff !== null && diff > 0 ? "text-alert" : "text-ink3"}`}>
                 {hidden ? "" : diff === null ? "novo este mês" : diff === 0 ? "igual ao mês passado" : `${diff > 0 ? "▲" : "▼"} ${Math.abs(diff)}% vs mês passado`}
               </span>
@@ -435,41 +436,30 @@ function Sugestoes({ d }: { d: Data }) {
   );
 }
 
-function Goal({ label, pct, color, over }: { label: string; pct: number; color: string; over?: boolean }) {
+/** O dinheiro em uma barra e em colunas: disponível, CDB, cripto e a receber. */
+function SplitBar({ d }: { d: Data }) {
+  const p = moneyParts(d);
+  const partes = [
+    { t: "Disponível", v: p.disponivel, cor: "var(--barra-meu)" },
+    { t: "CDB", v: p.cdb, cor: "var(--s2)" },
+    ...(p.cripto > 0 ? [{ t: "Cripto", v: p.cripto, cor: "var(--s6)" }] : []),
+    { t: "A receber", v: p.aReceber, cor: "var(--barra-devem)" },
+  ];
+  const total = partes.reduce((a, x) => a + Math.max(0, x.v), 0) || 1;
   return (
-    <div className="mb-3">
-      <div className="flex justify-between text-[13px] mb-1">
-        <span className="text-ink2 truncate">{label}</span>
-        <span className={over ? "text-alert font-semibold" : "text-ink3"}>{pct}%</span>
+    <div className="mt-3">
+      <div className="flex h-2.5 rounded-full overflow-hidden gap-[3px] bg-white/10" aria-hidden>
+        {partes.filter((x) => x.v > 0).map((x) => <span key={x.t} style={{ width: `${(x.v / total) * 100}%`, background: x.cor }} />)}
       </div>
-      <Progress value={pct} max={100} color={over ? "var(--alert)" : color} />
-    </div>
-  );
-}
-
-/** O dinheiro em uma barra: o que é seu, o que é do pai e o que ainda vão te pagar (listrado). Toque para trocar as cores. */
-function SplitBar({ account, pai, pessoas }: { account: number; pai: number; pessoas: number }) {
-  const [cores, setCores] = useState(false);
-  const fatias = fatiasDoDinheiro(account, pai, pessoas);
-  const total = fatias.reduce((a, f) => a + f.valor, 0) || 1;
-  const cor = (q: string) => `var(--barra-${q})`;
-  const aReceber = (k: string) => k === "paiDeve" || k === "devem";
-  return (
-    <div className="mt-4">
-      <button onClick={() => setCores(true)} className="block w-full py-1" aria-label="Barra do dinheiro. Toque para escolher as cores">
-        <span className="flex h-3 rounded-full overflow-hidden gap-[2px] bg-white/15" aria-hidden>
-          {fatias.filter((f) => f.valor > 0).map((f) => (
-            <span key={f.k} style={{ width: `${(f.valor / total) * 100}%`, background: aReceber(f.k) ? `repeating-linear-gradient(135deg, ${cor(f.quem)} 0 4px, color-mix(in srgb, ${cor(f.quem)} 35%, transparent) 4px 8px)` : cor(f.quem) }} />
-          ))}
-        </span>
-      </button>
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12px] text-white/70 mt-1">
-        {fatias.map((f) => (
-          <span key={f.k} className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ background: cor(f.quem) }} />{f.rotulo} <Money v={f.valor} className="text-white" /></span>
+      {/* com quatro partes viram duas colunas: em quatro, os valores se atropelavam na tela pequena */}
+      <div className={`grid mt-2.5 gap-x-3 gap-y-2 ${partes.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+        {partes.map((x) => (
+          <div key={x.t} className="min-w-0">
+            <div className="flex items-center gap-1 text-[11px] text-white/70"><i className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: x.cor }} />{x.t}</div>
+            <Money v={x.v} className="block font-bold leading-tight text-[clamp(12px,3.9vw,15px)]" />
+          </div>
         ))}
       </div>
-      <div className="text-[12px] text-white/60 mt-1">Na conta: <Money v={account} className="text-white/90" /> · <button className="underline" onClick={() => setCores(true)}>cores</button></div>
-      {cores && <CoresSheet onClose={() => setCores(false)} />}
     </div>
   );
 }
@@ -491,15 +481,17 @@ function FixedBills({ d, month }: { d: Data; month: string }) {
               className={`w-full flex items-center gap-3 py-3 text-left ${i ? "border-t border-line" : ""}`}>
               <span className={`w-6 h-6 shrink-0 rounded-full grid place-items-center text-[13px] ${paid ? "bg-ok text-[#031a14]" : "border-2 border-line text-transparent"}`} aria-hidden>✓</span>
               <span className="flex-1 min-w-0">
-                <span className="block truncate">{b.name}</span>
+                <span className="block leading-snug">{b.name}</span>
                 {(() => {
                   const p = parcela(b, month);
                   const txt = [p && `parcela ${p.n} de ${p.total}`, noExtrato && "apareceu no extrato"].filter(Boolean).join(" · ");
                   return txt ? <span className="block text-[12px] text-ink3">{txt}</span> : null;
                 })()}
               </span>
-              <Money v={b.amount} className="text-ink2" />
-              <span className={`text-[13px] w-16 text-right ${paid ? "text-ok" : "text-ink3"}`}>{paid ? "pago" : "a pagar"}</span>
+              <span className="shrink-0 text-right">
+                <Money v={b.amount} className="block text-ink2" />
+                <span className={`block text-[12px] ${paid ? "text-ok" : "text-ink3"}`}>{paid ? "pago" : "a pagar"}</span>
+              </span>
             </button>
           );
         })}
@@ -566,8 +558,8 @@ function ExplicaGastos({ d, month, cats, spent, prevSpent, hidden, onCat }: {
 }
 
 /** Janela das Metas: duas barras e de onde vem cada número. */
-function ExplicaMetas({ meu, alvo, teto, nome, spent, isNow, daysLeft, onVer }: {
-  meu: number; alvo: number; teto: number; nome: string; spent: number; isNow: boolean; daysLeft: number; onVer: () => void;
+function ExplicaMetas({ meu, alvo, prazo, teto, nome, spent, isNow, daysLeft, onVer }: {
+  meu: number; alvo: number; prazo: string; teto: number; nome: string; spent: number; isNow: boolean; daysLeft: number; onVer: () => void;
 }) {
   const pctMeta = alvo ? Math.min(100, Math.round((meu / alvo) * 100)) : 0;
   const pctTeto = teto ? Math.round((spent / teto) * 100) : spent > 0 ? 100 : 0;
@@ -575,7 +567,7 @@ function ExplicaMetas({ meu, alvo, teto, nome, spent, isNow, daysLeft, onVer }: 
   return (
     <div>
       <div className="card p-4 mb-3">
-        <div className="font-semibold">Meta de dezembro</div>
+        <div className="font-semibold">Meta até {monthName(prazo).toLowerCase()}</div>
         <div className="text-[13px] text-ink3 mb-2">Seu dinheiro total hoje contra o que você quer ter</div>
         <Progress value={pctMeta} max={100} color="var(--meta)" />
         <div className="flex justify-between mt-2 text-[15px]"><span>Tem <Money v={meu} /></span><span className="text-ink2">{pctMeta}% de <Money v={alvo} /></span></div>

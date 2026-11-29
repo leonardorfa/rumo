@@ -48,7 +48,8 @@ export function spanText(from: string, to: string): string {
 
 const lastBy = <T extends { date: string }>(xs: T[]) => [...xs].sort((a, b) => (a.date < b.date ? 1 : -1))[0];
 
-export const fitOf = (d: Data): Fit => ({ weights: [], days: {}, dayExtra: {}, time: "18:00", routines: [], workouts: [], ...(d.fit ?? {}) });
+// `semPredefinidos` nasce ligado: a limpeza dos treinos prontos antigos é só para dados que já existiam.
+export const fitOf = (d: Data): Fit => ({ weights: [], days: {}, dayExtra: {}, time: "18:00", routines: [], workouts: [], semPredefinidos: true, ...(d.fit ?? {}) });
 
 /** O que está planejado para um dia da semana: a rotina com os ajustes daquele dia. null = descanso. */
 export function planForDay(d: Data, wd: number): { routine?: Routine; name: string; focus?: string; minutes?: number; cardio?: Cardio; exercises: string[] } | null {

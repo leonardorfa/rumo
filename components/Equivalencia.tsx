@@ -82,7 +82,7 @@ function ComparacoesSheet({ onClose }: { onClose: () => void }) {
               <span className="text-[24px]" aria-hidden>{c.emoji}</span>
               <span className="flex-1 min-w-0 truncate">{c.nome}</span>
               <span className="text-ink3 text-[13px]">{fmtPeso(c.kg)}</span>
-              <button className="text-ink3 px-1" aria-label={`Apagar ${c.nome}`} onClick={() => act("Apagado", (dd) => apagarCoisa(dd, c.nome))}>×</button>
+              <button className="toque text-ink3 px-1" aria-label={`Apagar ${c.nome}`} onClick={() => act("Apagado", (dd) => apagarCoisa(dd, c.nome))}>×</button>
             </div>
           ))}
         </div>

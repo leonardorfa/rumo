@@ -53,19 +53,6 @@ export const CATEGORIES = {
 
 export type CategoryKey = keyof typeof CATEGORIES;
 
-export const ICONS: Record<CategoryKey, string> = {
-  income_salary: "💼", income_fathers: "👨", income_refund: "↩️", income_other: "📥",
-  fixed_spotify: "🎧", fixed_claude: "🤖", fixed_smartfit: "🏋️", fixed_streaming: "🎬", fixed_recurring: "🔁",
-  var_bar: "🍻", var_show: "🎤", var_barber: "💈", var_care: "🧴", var_church: "⛪",
-  var_friends: "🤝", var_shopping: "🛍️", var_clothes: "👕", var_tech: "💻",
-  var_food: "🛒", var_delivery: "🛵", var_transport: "🚌", var_fuel: "⛽", var_car: "🔧",
-  var_health: "💊", var_home: "🏠", var_house_fix: "🛠️", var_education: "🎓", var_digital: "🌐",
-  var_travel: "✈️", var_pets: "🐾", var_gifts: "🎁", var_tax: "🏛️", var_insurance: "🛡️",
-  var_bank: "💳", var_emergency: "🚨", var_annual: "📅",
-  savings_cdb: "🏦", savings_invest: "📈",
-  pay_card: "💳", passthrough: "🔀", fathers_expense: "🧾", lend_out: "🫴", income_debt: "💸", uncategorized: "❔",
-};
-
 /** Categoria criada por você. O prefixo da chave define o tipo. */
 export interface CustomCat {
   key: string; // var_u123 | income_u123 | fixed_u123 | savings_u123
@@ -96,9 +83,6 @@ export const isFathers = (cat: string) => {
 
 export const catName = (key: string, customs: CustomCat[] = []) =>
   CATEGORIES[key as CategoryKey] ?? customs.find((c) => c.key === key)?.name ?? "Sem categoria";
-
-export const catIcon = (key: string, customs: CustomCat[] = []) =>
-  ICONS[key as CategoryKey] ?? customs.find((c) => c.key === key)?.icon ?? "❔";
 
 export const KINDS = [
   { prefix: "var_", label: "Saída" },

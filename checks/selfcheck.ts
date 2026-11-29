@@ -7,8 +7,31 @@ import { typeOf } from "../lib/categories";
 import { forecast30, netWorthHistory, priceChanges, recurringSuggestions, safeToSpend, savingsRate, categoryTable } from "../lib/insights";
 import { toCsv } from "../lib/backup";
 import { addParcelamento, billActive, cdbNet, irRate, parcela, projectionInput, rendaFixaNow } from "../lib/store";
-import { DEFAULT_CONFIG, addManual, deleteTx, editManual, splitTx, envelopeBudgets, fatherBalance, fatherMove, fatherSet, importInvoice, importParsed, myMoney, parseBackup, recategorize, resetEnvelopes, setEnvelopeAmount, toggleBillPaid } from "../lib/store";
+import { DEFAULT_CONFIG as CONFIG_DO_APP, addManual, deleteTx, editManual, splitTx, envelopeBudgets, fatherBalance, fatherMove, fatherSet, importInvoice, importParsed, myMoney, parseBackup, recategorize, resetEnvelopes, setEnvelopeAmount, toggleBillPaid } from "../lib/store";
 import type { Data } from "../lib/types";
+
+// Configuração fictícia dos testes: o app começa neutro, e as contas precisam de números para serem conferidas.
+const DEFAULT_CONFIG: Data["config"] = {
+  ...CONFIG_DO_APP,
+  salary: 2270,
+  goalAmount: 15000,
+  goalDeadline: "2026-12",
+  bills: [
+    { id: "spotify", name: "Streaming", amount: 40.9, match: "SPOTIFY", atSource: false },
+    { id: "claude", name: "Assinatura", amount: 120, match: "ANTHROPIC", atSource: false },
+    { id: "academia", name: "Academia", amount: 149.05, match: "EVOLVE", atSource: false },
+  ],
+  specialExpenses: [{ month: 10, amount: 100, description: "Anuidade" }],
+  envelopes: [
+    { id: "bar", label: "Bar e saídas", cats: ["var_bar"], share: 0.36 },
+    { id: "shows", label: "Shows e eventos", cats: ["var_show"], share: 0.16 },
+    { id: "comida", label: "Comida e delivery", cats: ["var_food", "var_delivery"], share: 0.16 },
+    { id: "igreja", label: "Igreja e doações", cats: ["var_church"], share: 0.1 },
+    { id: "amigos", label: "Transferência p/ amigos", cats: ["var_friends"], share: 0.08 },
+    { id: "barbearia", label: "Barbearia", cats: ["var_barber"], share: 0.06 },
+    { id: "resto", label: "Resto", cats: [], share: 0.08 },
+  ],
+};
 
 // Trecho no formato do PDF do C6 (nomes inventados).
 const C6 = `Período • 11 de dezembro de 2025 até 10 de janeiro de 2026
@@ -313,7 +336,7 @@ console.log("cdb sem data ok");
   // ---- fatura do cartão: compra vira dívida na hora, pagamento quita ----
   const S = require("../lib/store") as typeof import("../lib/store");
   let fz: import("../lib/types").Data = { version: 1, txs: [], father: [], rules: [], lastBackup: null,
-    config: { ...S.DEFAULT_CONFIG, accountBalance: 1000, bills: [], fatherCreditStart: 0, rendaFixa: 0, prefs: { ...S.DEFAULT_PREFS, countInvoices: true } } };
+    config: { ...DEFAULT_CONFIG, accountBalance: 1000, bills: [], fatherCreditStart: 0, rendaFixa: 0, prefs: { ...S.DEFAULT_PREFS, countInvoices: true } } };
   const antes = S.myMoney(fz);
   fz = S.importInvoice(fz, [{ date: "2026-09-20", description: "LOJA A", amount: -300 }, { date: "2026-09-22", description: "LOJA B", amount: -100 }],
     { due: "2026-10-10", total: 400 }).data;
@@ -344,7 +367,7 @@ console.log("fatura ok");
       tx("2026-07-10", -600, "var_bar"), tx("2026-07-12", -200, "var_food"),
       tx("2026-08-10", -900, "var_bar"), tx("2026-08-12", -300, "var_food"),
       tx("2026-09-10", -600, "var_bar"), tx("2026-09-12", -100, "var_food"), tx("2026-09-15", -50, "var_barber"),
-    ], config: { ...S.DEFAULT_CONFIG, accountBalance: 10000, bills: [], specialExpenses: [], salary: 2000, goalAmount: 12000, goalDeadline: "2026-12", fatherCreditStart: 0, rendaFixa: 0 } };
+    ], config: { ...DEFAULT_CONFIG, accountBalance: 10000, bills: [], specialExpenses: [], salary: 2000, goalAmount: 12000, goalDeadline: "2026-12", fatherCreditStart: 0, rendaFixa: 0 } };
   const teto0 = P.computeScenarios(S.projectionInput(pj, out))[0];
   assert.ok(Math.abs(teto0.finalBalance - 12000) <= 4, "gastando o teto, fecha na meta");
   // gastou 300 hoje: sai do saldo, mas o teto do mês continua o mesmo
@@ -376,7 +399,7 @@ console.log("projecao ok");
   const tx = (date: string, amount: number, category: string) => ({ id: date + category + amount, date, description: category, amount, category, review: false });
   const base = { version: 1 as const, father: [], rules: [], lastBackup: null, txs: [
     tx("2026-04-10", -1200, "var_bar"), tx("2026-07-10", -600, "var_bar"), tx("2026-08-10", -900, "var_bar"), tx("2026-09-10", -600, "var_bar")],
-    config: { ...S.DEFAULT_CONFIG, accountBalance: 10000, bills: [{ id: "b", name: "Academia", amount: 100, match: "", atSource: false, day: 22 }], specialExpenses: [], fatherCreditStart: 0, rendaFixa: 0 } };
+    config: { ...DEFAULT_CONFIG, accountBalance: 10000, bills: [{ id: "b", name: "Academia", amount: 100, match: "", atSource: false, day: 22 }], specialExpenses: [], fatherCreditStart: 0, rendaFixa: 0 } };
   assert.equal(S.recentVariableAvg(base, "2026-10"), 700, "3 meses por padrão");
   const seis = { ...base, config: { ...base.config, prefs: { ...S.DEFAULT_PREFS, avgMonths: 6, economyPct: 50, payday: 7 } } };
   assert.equal(S.recentVariableAvg(seis, "2026-10"), 825, "6 meses: só conta mês que teve gasto");
@@ -402,7 +425,7 @@ console.log("meta inviavel ok");
   const S = require("../lib/store") as typeof import("../lib/store");
   const V = require("../lib/voice") as typeof import("../lib/voice");
   let r: import("../lib/types").Data = { version: 1, txs: [], father: [], rules: [], lastBackup: null,
-    config: { ...S.DEFAULT_CONFIG, accountBalance: 1000, bills: [], fatherCreditStart: 0, rendaFixa: 0 } };
+    config: { ...DEFAULT_CONFIG, accountBalance: 1000, bills: [], fatherCreditStart: 0, rendaFixa: 0 } };
   const m0 = S.myMoney(r);
   // emprestou 100: sai da conta, mas continua sendo seu (alguém te deve)
   r = S.addReceivable(r, { person: "João", description: "Pizza", amount: 100, date: "2026-10-05", saiuDaConta: true });
@@ -436,7 +459,7 @@ console.log("a receber ok");
   // ---- CDB: cada movimento rende a partir da sua data (sem contar dobrado) ----
   const S = require("../lib/store") as typeof import("../lib/store");
   const mk = (extra: Partial<import("../lib/types").Config> = {}): import("../lib/types").Data => ({ version: 1, txs: [], father: [], rules: [], lastBackup: null,
-    config: { ...S.DEFAULT_CONFIG, accountBalance: 5000, bills: [], fatherCreditStart: 0, rendaFixa: 10000, rendaFixaDate: "2026-10-01",
+    config: { ...DEFAULT_CONFIG, accountBalance: 5000, bills: [], fatherCreditStart: 0, rendaFixa: 10000, rendaFixaDate: "2026-10-01",
       cdb: { pctCdi: 100, cdiAnnual: 13.65, principal: 10000, moves: [] },
       cdiDaily: Object.fromEntries(["2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09"].map((k) => [k, 0.05])), ...extra } });
   const dia = (n: number) => new Date(2026, 9, n, 12);
@@ -470,7 +493,7 @@ console.log("cdb movimentos ok");
   const L = require("../lib/life") as typeof import("../lib/life");
   const S = require("../lib/store") as typeof import("../lib/store");
   let v: import("../lib/types").Data = { version: 1, txs: [], father: [], rules: [], lastBackup: null,
-    config: { ...S.DEFAULT_CONFIG, accountBalance: 20000, bills: [], fatherCreditStart: 0, rendaFixa: 0, salary: 2270 } };
+    config: { ...DEFAULT_CONFIG, accountBalance: 20000, bills: [], fatherCreditStart: 0, rendaFixa: 0, salary: 2270 } };
   const hoje = new Date(2026, 10, 8, 12);
   assert.equal(L.ageText("2005-03-15", hoje), "21 anos e 7 meses");
   assert.equal(L.birthdayAt("2005-03-15", 25), "2030-03-15");
@@ -542,7 +565,7 @@ console.log("metas de vida e treino ok");
   const S = require("../lib/store") as typeof import("../lib/store");
   const C = require("../lib/cdb") as typeof import("../lib/cdb");
   const base: import("../lib/types").Data = { version: 1, txs: [], father: [], rules: [], lastBackup: null,
-    config: { ...S.DEFAULT_CONFIG, accountBalance: 5000, bills: [], fatherCreditStart: 0, rendaFixa: 10000, rendaFixaDate: "2026-10-01",
+    config: { ...DEFAULT_CONFIG, accountBalance: 5000, bills: [], fatherCreditStart: 0, rendaFixa: 10000, rendaFixaDate: "2026-10-01",
       cdb: { pctCdi: 100, cdiAnnual: 13.65, principal: 9000, since: "2026-06-01", moves: [] },
       cdiDaily: Object.fromEntries(["2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09"].map((k) => [k, 0.05])) } };
   const dia = new Date(2026, 9, 9, 12);
@@ -576,7 +599,7 @@ console.log("aba cdb ok");
   // ---- extrato: lançamento seu de hoje não pode travar o saldo do extrato novo ----
   const S = require("../lib/store") as typeof import("../lib/store");
   let e: import("../lib/types").Data = { version: 1, txs: [], father: [], rules: [], lastBackup: null,
-    config: { ...S.DEFAULT_CONFIG, accountBalance: 1000, balanceDate: "2026-10-01", bills: [], fatherCreditStart: 0, rendaFixa: 0 } };
+    config: { ...DEFAULT_CONFIG, accountBalance: 1000, balanceDate: "2026-10-01", bills: [], fatherCreditStart: 0, rendaFixa: 0 } };
   // extrato de 25/10 com saldo 800
   e = S.importParsed(e, [{ date: "2026-10-20", description: "MERCADO", amount: -200 }], 800, "2026-10-25").data;
   assert.equal(e.config.accountBalance, 800);
@@ -594,7 +617,7 @@ console.log("aba cdb ok");
 
   // ---- meu dinheiro em partes ----
   const base: import("../lib/types").Data = { version: 1, txs: [], father: [], rules: [], lastBackup: null,
-    config: { ...S.DEFAULT_CONFIG, accountBalance: 10000, bills: [], fatherCreditStart: 3000, rendaFixa: 5000, rendaFixaDate: "2026-11-01",
+    config: { ...DEFAULT_CONFIG, accountBalance: 10000, bills: [], fatherCreditStart: 3000, rendaFixa: 5000, rendaFixaDate: "2026-11-01",
       cdb: { pctCdi: 100, cdiAnnual: 13.65, principal: 5000, moves: [] } } };
   let m = S.moneyParts(base, new Date(2026, 10, 1, 12));
   assert.equal(m.disponivel, 7000, "10.000 na conta menos 3.000 do pai");
@@ -627,7 +650,7 @@ console.log("saldo e partes ok");
   const L = require("../lib/life") as typeof import("../lib/life");
   const S = require("../lib/store") as typeof import("../lib/store");
   let v: import("../lib/types").Data = { version: 1, txs: [], father: [], rules: [], lastBackup: null,
-    config: { ...S.DEFAULT_CONFIG, bills: [], fatherCreditStart: 0, rendaFixa: 0 } };
+    config: { ...DEFAULT_CONFIG, bills: [], fatherCreditStart: 0, rendaFixa: 0 } };
   // estado antigo: 4 rotinas
   v = L.saveRoutine(v, { id: "rot-ter", name: "Peito (terça)", exercises: ["Crucifixo"] });
   v = L.saveRoutine(v, { id: "rot-sab", name: "Peito (sábado)", exercises: ["Crucifixo", "Supino na máquina"] });
@@ -680,7 +703,7 @@ console.log("cdi bcb ok");
   const cdiDaily = Object.fromEntries(rows.map((r) => [r.data.split("/").reverse().join("-"), parseFloat(r.valor)]));
   const ap = (name: string, date: string, principal: number, pct: number) => ({ id: name, name, date, principal, pct });
   const mkc = (tr: import("../lib/types").CdbTranche[]): import("../lib/types").Data => ({ version: 1, txs: [], father: [], rules: [], lastBackup: null,
-    config: { ...S.DEFAULT_CONFIG, accountBalance: 1000, bills: [], fatherCreditStart: 0, cdiDaily, cdb: { pctCdi: 101.5, cdiAnnual: 13.65, principal: 0, tranches: tr } } });
+    config: { ...DEFAULT_CONFIG, accountBalance: 1000, bills: [], fatherCreditStart: 0, cdiDaily, cdb: { pctCdi: 101.5, cdiAnnual: 13.65, principal: 0, tranches: tr } } });
   const quatro = [ap("A", "2026-05-06", 133, 102), ap("B", "2026-06-09", 2500, 102), ap("C", "2026-08-28", 10000, 101.5), ap("D", "2026-08-31", 4890, 101.5)];
   const dia10 = new Date(2026, 10, 10, 12);
   const itens = S.cdbItens(mkc(quatro), dia10);
@@ -748,7 +771,7 @@ console.log("cdb por aplicação ok");
   const tx = (id: string, date: string, amount: number, category: string) => ({ id, date, description: id, amount, category, review: false });
   let p: import("../lib/types").Data = { version: 1, father: [], rules: [], lastBackup: null,
     txs: [tx("a", "2026-10-02", -500, "fathers_expense"), tx("b", "2026-10-03", 200, "income_fathers"), tx("c", "2026-10-04", -50, "var_food")],
-    config: { ...S.DEFAULT_CONFIG, accountBalance: 1000, bills: [], fatherCreditStart: 0, rendaFixa: 0 } };
+    config: { ...DEFAULT_CONFIG, accountBalance: 1000, bills: [], fatherCreditStart: 0, rendaFixa: 0 } };
   assert.deepEqual(S.fatherPending(p).map((t) => t.id), ["a", "b"], "lançamentos do pai sem crédito aparecem como pendentes");
   assert.equal(S.moneyParts(p).doPai, 0, "enquanto pendentes, o crédito não reflete");
   p = S.syncFather(p, S.fatherPending(p));
@@ -1062,6 +1085,7 @@ console.log("abertura e visual ok");
   d = L.setTrainingDay(L.setTrainingDay(d, 2, "rot-peito"), 6, "meu");
   d = L.setDayExtra(d, 2, { focus: "Peito" });
   d = L.saveWorkout(d, { id: "w", date: "2026-11-10", routineId: "rot-peito", sets: [{ ex: "Crucifixo", kg: 20, reps: 10 }] });
+  d = { ...d, fit: { ...L.fitOf(d), semPredefinidos: false } }; // dados de antes da limpeza
   const limpo = P.semPredefinidos(d);
   const f = L.fitOf(limpo);
   assert.deepEqual(f.routines.map((r) => r.id), ["meu"]);
@@ -1365,3 +1389,149 @@ console.log("comparações revezando ok");
 }
 console.log("ritmo por km e cartão ok");
 
+// ---- 2026-11-29: a trava podia trancar o app para sempre ----
+{
+  const K = require("../lib/lock") as typeof import("../lib/lock");
+  const fs = require("fs") as typeof import("fs");
+  assert.equal(K.travaValida({ on: true, pinHash: "", credId: "" }), false, "ligada sem PIN e sem Face ID não tranca");
+  assert.equal(K.travaValida({ on: true, pinHash: "abc", credId: "" }), true);
+  assert.equal(K.travaValida({ on: false, pinHash: "abc", credId: "x" }), false);
+  for (const n of [4, 5, 6, 7, 8]) {
+    for (let i = 1; i < n; i++) assert.equal(K.avaliarPin(i, false), "espera", `PIN de ${n}: com ${i} números ainda não acusa erro`);
+    assert.equal(K.avaliarPin(n, true), "abre", `PIN de ${n} números abre`);
+  }
+  assert.equal(K.avaliarPin(8, false), "erro");
+  assert.equal(K.avaliarPin(5, false, true), "erro", "no botão Entrar, acusa erro");
+  const tela = fs.readFileSync("components/Mais.tsx", "utf8");
+  assert.ok(/e\.target\.checked && !lock\.pinHash/.test(tela), "ligar a trava sem PIN pede para criar o PIN");
+  assert.ok(/travaValida\(d\.config\.lock\)/.test(fs.readFileSync("app/page.tsx", "utf8")), "o app só tranca com chave que abra");
+}
+console.log("trava por PIN ok");
+
+// ---- 2026-11-29: rotina sua chamada "Perna" sumia numa instalação nova ----
+{
+  const L = require("../lib/life") as typeof import("../lib/life");
+  const W = require("../lib/pesos") as typeof import("../lib/pesos");
+  const St = require("../lib/store") as typeof import("../lib/store");
+  const novo = { version: 1, txs: [], father: [], rules: [], config: DEFAULT_CONFIG, lastBackup: null } as unknown as Data;
+  for (const base of [L.saveRoutine(novo, { id: "", name: "Perna", exercises: [] }),
+    L.saveRoutine(W.salvarCoisa(novo, { nome: "moto", plural: "motos", emoji: "x", kg: 150 }), { id: "", name: "Costas e bíceps", exercises: [] })]) {
+    assert.equal(L.fitOf(St.parseBackup(JSON.stringify(base)).data).routines.length, 1, "a rotina criada por você continua depois de reabrir");
+  }
+}
+console.log("rotina nova não some ok");
+
+// ---- 2026-11-29: o código não traz valores pessoais; o app começa neutro ----
+{
+  const c = CONFIG_DO_APP;
+  assert.deepEqual([c.salary, c.bills.length, c.specialExpenses.length, c.accountBalance], [0, 0, 0, 0]);
+  assert.ok(Math.abs(c.envelopes.reduce((a, e) => a + e.share, 0) - 1) < 1e-9, "as áreas iniciais somam o teto");
+  const B = require("../lib/backup") as typeof import("../lib/backup");
+  const vazio = { version: 1, txs: [], father: [], rules: [], config: c, lastBackup: null } as unknown as Data;
+  assert.equal(B.temDados(vazio), false);
+  assert.equal(B.temDados({ ...vazio, fit: { weights: [{ date: "2026-11-01", kg: 70 }], days: {}, time: "18:00", routines: [], workouts: [] } }), true, "só treino também conta: restaurar pergunta antes");
+}
+console.log("início neutro e restauração ok");
+
+// ---- 2026-11-29: cada tecla relia todas as cópias antigas; sem espaço, o salvamento falhava ----
+{
+  const St = require("../lib/store") as typeof import("../lib/store");
+  const g = globalThis as unknown as { localStorage?: unknown; alert?: unknown };
+  const antes = { ls: g.localStorage, al: g.alert };
+  const mem = new Map<string, string>();
+  let leituras = 0, limite = Infinity, avisos = 0;
+  g.localStorage = {
+    getItem: (k: string) => { if (k === "rumo-snaps") leituras++; return mem.get(k) ?? null; },
+    setItem: (k: string, v: string) => {
+      const resto = [...mem].reduce((a, [kk, vv]) => a + (kk === k ? 0 : vv.length), 0);
+      if (resto + v.length > limite) throw new Error("QuotaExceededError");
+      mem.set(k, v);
+    },
+    removeItem: (k: string) => void mem.delete(k),
+  };
+  g.alert = () => { avisos++; };
+  const base = { version: 1, txs: [], father: [], rules: [], config: CONFIG_DO_APP, lastBackup: null } as unknown as Data;
+  St.setData(base); St.setData(base); St.setData(base);
+  leituras = 0;
+  for (let i = 0; i < 20; i++) St.setData(base);
+  assert.equal(leituras, 0, "salvar não relê os pontos de volta a cada alteração");
+  St.snapshotNow(base); St.snapshotNow(base);
+  const total = [...mem.values()].reduce((a, v) => a + v.length, 0);
+  limite = total + 50;
+  St.setData({ ...base, config: { ...base.config, prefs: { ...base.config.prefs, name: "x".repeat(400) } } });
+  assert.equal(avisos, 0, "sem espaço, abre mão de um ponto de volta antes de desistir");
+  assert.ok(mem.get("financas:v1")!.includes("x".repeat(400)), "os dados novos foram salvos");
+  g.localStorage = antes.ls; g.alert = antes.al;
+}
+console.log("salvar sem travar ok");
+
+// ---- logos das lojas: reconhece marcas, nunca em transferência para pessoa, e você manda ----
+{
+  const Lo = require("../lib/lojas") as typeof import("../lib/lojas");
+  const d = { config: CONFIG_DO_APP } as unknown as Data;
+  assert.equal(Lo.siteDaLoja(d, "IFOOD *Restaurante"), "ifood.com.br");
+  assert.equal(Lo.siteDaLoja(d, "Pix enviado para Uber Pereira"), null, "pessoa não vira marca");
+  assert.equal(Lo.siteDaLoja(d, "Loja sem marca conhecida"), null);
+  assert.equal(Lo.limparSite("https://www.Exemplo.com.br/pagina?x=1"), "exemplo.com.br");
+  assert.equal(Lo.limparSite("não é site"), "");
+  assert.ok(Lo.urlDoLogo("ifood.com.br").includes("ifood.com.br"));
+  const meu = (site: string | undefined) => { const c = { config: { ...CONFIG_DO_APP } } as unknown as Data; return Lo.definirSite(c, "Padaria do Bairro", site); };
+  assert.equal(Lo.siteDaLoja(meu("padaria.com.br"), "Padaria do Bairro"), "padaria.com.br");
+  assert.equal(Lo.siteDaLoja(meu(""), "Padaria do Bairro"), null, "sem logo vale mais que o automático");
+}
+console.log("logos das lojas ok");
+
+// ---- resumo do período do extrato e metas em um formato só ----
+{
+  const E = require("../lib/stats") as typeof import("../lib/stats");
+  const tx = (date: string, amount: number) => ({ id: date + amount, date, amount, description: "x", category: "var_food" }) as unknown as Data["txs"][number];
+  const txs = [tx("2026-10-05", -100), tx("2026-10-25", -900), tx("2026-11-03", -150), tx("2026-11-04", 500)];
+  const r = E.resumoPeriodo(txs, "2026-11", "mes", new Date("2026-11-10T12:00:00"));
+  assert.deepEqual([r.saidas, r.anterior, r.variacao], [150, 100, 50], "mês em andamento compara até o mesmo dia");
+  assert.equal(r.porDia[9].atual, 150);
+  assert.equal(r.porDia[10].atual, null);
+  const tres = E.resumoPeriodo(txs, "2026-11", "tres", new Date("2026-11-30T12:00:00"));
+  assert.deepEqual([tres.meses.length, tres.saidas, tres.variacao], [3, 1150, null]);
+  assert.equal(E.resumoPeriodo(txs, "2026-11", "ano", new Date("2026-11-30T12:00:00")).meses.length, 11);
+  const M = require("../lib/metas") as typeof import("../lib/metas");
+  const d = { version: 1, txs: [], father: [], rules: [], lastBackup: null, config: { ...CONFIG_DO_APP, goalAmount: 1000, goalDeadline: "2027-03", accountBalance: 250 } } as unknown as Data;
+  const m = M.metasResumo(d, new Date("2026-11-29T12:00:00"))[0];
+  assert.deepEqual([m.pct, m.area, m.titulo.includes("março")], [25, "financeiras", true], "a meta principal usa o mês do prazo");
+  const fs = require("fs") as typeof import("fs");
+  assert.ok(!/Meta de dezembro/.test(fs.readFileSync("components/Home.tsx", "utf8")), "o mês da meta não é fixo");
+}
+console.log("período do extrato e metas ok");
+
+// ---- 2026-11-29: queda aparecia com dois sinais ("▼ -7%") ----
+{
+  const fs = require("fs") as typeof import("fs");
+  for (const [f, v] of [["Extrato", "resumo.variacao"], ["Home", "variacao"], ["Investimentos", "pct"], ["Treino", "tend"]]) {
+    const linha = fs.readFileSync(`components/${f}.tsx`, "utf8").split("\n").find((l) => l.includes("▼") && l.includes(v))!;
+    assert.ok(linha.includes(`Math.abs(${v})`), `${f}: depois da seta para baixo vai o número sem o sinal`);
+  }
+}
+console.log("setas sem sinal repetido ok");
+
+// ---- 2026-11-29: trecho final rápido esticava a barra do km e a janela rolava para o lado ----
+{
+  const C = require("../lib/corrida") as typeof import("../lib/corrida");
+  assert.equal(C.larguraBarra(395, 80), 100, "nunca passa de 100%");
+  assert.equal(C.larguraBarra(300, 400), 75);
+  assert.equal(C.larguraBarra(300, 9000), 12, "sempre dá para ver a barra");
+  const fs = require("fs") as typeof import("fs");
+  assert.ok(/larguraBarra\(rapido\.pace, x\.pace\)/.test(fs.readFileSync("components/Corrida.tsx", "utf8")));
+}
+console.log("barra do km ok");
+
+// ---- 2026-11-29: na tela de 320 px os textos se atropelavam (achado vendo as telas) ----
+{
+  const fs = require("fs") as typeof import("fs");
+  const ler = (f: string) => fs.readFileSync(f, "utf8");
+  const home = ler("components/Home.tsx"), ui = ler("components/ui.tsx");
+  assert.ok(/partes\.length === 3 \? "grid-cols-3" : "grid-cols-2"/.test(home), "quatro partes do dinheiro viram duas colunas");
+  assert.ok(/shrink-0 text-right">\s*<Money v=\{b\.amount\}/.test(home), "valor e situação da conta fixa ficam um sobre o outro");
+  assert.ok(/<h2 className="min-w-0 /.test(ui) && /shrink-0 text-link font-semibold h-9 px-2">Fechar/.test(ui), "título comprido não espreme o Fechar");
+  assert.ok(!ui.includes("⌄") && /<Icone n="baixo"/.test(ui), "a seta de abrir é um desenho (o caractere aparecia como a letra v)");
+  assert.ok(/max-\[359px\]:grid-cols-1/.test(ler("components/charts.tsx")), "a legenda da rosca vai para baixo na tela estreita");
+}
+console.log("tela pequena ok");

@@ -1,11 +1,13 @@
 "use client";
 
+import { IconeCategoria } from "./Marca";
+
 import { useMemo, useState } from "react";
 import { brl0, dayLabel, daysInMonth, monthName, shiftMonth } from "@/lib/format";
 import { forecast30, netWorthHistory, runway, savingsRate } from "@/lib/insights";
 import { buildMonthlyProjection, computeScenarios, monthsToGoal, type ProjectionInput, type ScenarioResult } from "@/lib/projections";
 import { envelopes, ofMonth, variableSpend } from "@/lib/stats";
-import { catIcon, catName, pickerGroups } from "@/lib/categories";
+import { catName, pickerGroups } from "@/lib/categories";
 import { categoryAverages, deleteEnvelope, envelopeBudgets, envelopesFromHistory, saveEnvelope, setAreaFromNow, monthKey, myMoney, projectionInput, resetEnvelopes, setEnvelopeAmount, update, useData } from "@/lib/store";
 import type { Data, Envelope } from "@/lib/types";
 import { ForecastChart, ProjectionChart } from "./charts";
@@ -13,7 +15,7 @@ import Vida from "./Vida";
 import { Partes } from "./Partes";
 import { act, Button, Card, Expandir, Money, MonthSwitcher, Progress, Section, Segmented, Sheet, Title, toast } from "./ui";
 
-export default function Metas() {
+export default function Metas({ goCorrida }: { goCorrida: () => void }) {
   const d = useData();
   const [key, setKeyState] = useState<ScenarioResult["key"]>(() => {
     try { const v = localStorage.getItem("cenario-meta"); return v === "ritmo" || v === "economico" ? v : "teto"; } catch { return "teto"; }
@@ -67,10 +69,10 @@ export default function Metas() {
 
       <div className="sticky top-0 z-20 -mx-4 px-4 pt-1 pb-2 bg-bg" style={{ paddingTop: "max(4px, env(safe-area-inset-top))" }}>
         <Segmented value={aba} onChange={trocarAba}
-          options={[{ value: "vida", label: "Vida" }, { value: "meta", label: "Atual" }, { value: "areas", label: "Áreas" }, { value: "previsao", label: "Previsão" }]} />
+          options={[{ value: "vida", label: "Metas" }, { value: "meta", label: "Atual" }, { value: "areas", label: "Áreas" }, { value: "previsao", label: "Previsão" }]} />
       </div>
 
-      {aba === "vida" && <Vida />}
+      {aba === "vida" && <Vida onAbrir={(onde) => (onde === "atual" ? trocarAba("meta") : goCorrida())} />}
 
       {aba === "meta" && (
         <>
@@ -98,11 +100,11 @@ export default function Metas() {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <div className="text-[13px] text-ink3">Por mês</div>
-            <Money v={s.monthlyVariable} className="text-[22px] font-bold block truncate" />
+            <Money v={s.monthlyVariable} className="text-[clamp(17px,5.6vw,22px)] font-bold block whitespace-nowrap" />
           </div>
           <div>
             <div className="text-[13px] text-ink3">Por semana</div>
-            <Money v={s.weeklyBudget} className="text-[22px] font-bold block truncate" />
+            <Money v={s.weeklyBudget} className="text-[clamp(17px,5.6vw,22px)] font-bold block whitespace-nowrap" />
           </div>
         </div>
         <div className="mt-3"><ProjectionChart data={chart} goal={goal} /></div>
@@ -125,7 +127,7 @@ export default function Metas() {
       <Section>Limite do mês · {s.label}</Section>
       <LimiteMes limite={s.monthlyVariable} teto={teto} cenario={s.key} nota={s.description} spent={variableSpend(ofMonth(d.txs, now))} input={input} />
 
-      <label className="flex items-center justify-between bg-card rounded-2xl px-4 py-3 mt-3 gap-3">
+      <label className="card flex items-center justify-between px-4 py-3 mt-3 gap-3">
         <span>
           <span className="block">O salário de {monthName(now).toLowerCase()} já caiu</span>
           <span className="block text-[13px] text-ink3">{caiuNoExtrato ? "Achei no extrato: já está no saldo" : "Se já caiu, ele já está no saldo e não conta de novo"}</span>
@@ -187,7 +189,7 @@ export default function Metas() {
           return (
             <div key={e.id} className={`py-3 ${i ? "border-t border-line" : ""}`}>
               <div className="flex justify-between items-baseline gap-2">
-                <span className="text-[16px] font-medium truncate">{e.label}</span>
+                <span className="text-[16px] font-medium line-clamp-2 leading-snug break-words">{e.label}</span>
                 <Money v={e.budget} className="text-[16px] font-semibold shrink-0" />
               </div>
               <div className="flex justify-between text-[12px] text-ink3 mb-1.5 gap-2">
@@ -207,7 +209,7 @@ export default function Metas() {
       </div>
       <Button tone="primary" className="w-full mt-3" onClick={() => setRemanejar(true)}>Simular / remanejar este mês</Button>
       <Button className="w-full mt-2" onClick={() => setEditar(true)}>Editar áreas (nomes, categorias, valores)</Button>
-      <div className="grid grid-cols-2 gap-2 mt-2">
+      <div className="grid grid-cols-2 gap-2 mt-2 text-[14px] [&>button]:!px-2">
         <Button onClick={() => act("Áreas montadas pela sua média", (dd) => envelopesFromHistory(dd, monthKey(), teto))}>Pela minha média</Button>
         <Button onClick={() => { update((dd) => resetEnvelopes(dd, envMonth)); toast("Teto do mês dividido entre as áreas"); }}>
           Usar o teto todo
@@ -228,7 +230,7 @@ export default function Metas() {
       <div className="grid grid-cols-2 gap-3 mt-4">
         <Card>
           <div className="text-[13px] text-ink3">Reserva</div>
-          <div className="text-[24px] font-bold leading-tight">{reserva.meses === null ? "—" : `${reserva.meses.toLocaleString("pt-BR")} meses`}</div>
+          <div className="text-[clamp(19px,6vw,24px)] font-bold leading-tight">{reserva.meses === null ? "—" : `${reserva.meses.toLocaleString("pt-BR")} meses`}</div>
           <div className="text-[12px] text-ink3">vivendo com <Money v={reserva.custo} />/mês</div>
         </Card>
         <Card>
@@ -254,9 +256,9 @@ export default function Metas() {
         {f30.events.length > 0 && (
           <div className="divide-y divide-line mt-2">
             {f30.events.map((e, i) => (
-              <div key={i} className="flex justify-between py-2 text-[15px]">
-                <span className="text-ink2">{dayLabel(e.date)} · {e.label}</span>
-                <Money v={e.amount} signed className={e.amount > 0 ? "text-ok" : ""} />
+              <div key={i} className="flex justify-between gap-3 py-2 text-[15px]">
+                <span className="text-ink2 min-w-0 break-words">{dayLabel(e.date)} · {e.label}</span>
+                <Money v={e.amount} signed className={`shrink-0 whitespace-nowrap ${e.amount > 0 ? "text-ok" : ""}`} />
               </div>
             ))}
           </div>
@@ -316,7 +318,7 @@ function EnvRow({ e, month, teto, first }: { e: { id: string; label: string; spe
   return (
     <label className={`flex items-center gap-3 py-2.5 ${first ? "" : "border-t border-line"}`}>
       <span className="flex-1 min-w-0">
-        <span className="block truncate">{e.label}</span>
+        <span className="line-clamp-2 leading-snug break-words">{e.label}</span>
         <span className="block text-[13px] text-ink3">gasto: <Money v={e.spent} /></span>
       </span>
       {/* salva a cada digitação: no iPhone dá para tocar em Pronto sem sair do campo */}
@@ -369,8 +371,8 @@ function MediaPorCategoria({ d, periodo, setPeriodo }: { d: Data; periodo: strin
             <div className="divide-y divide-line">
               {avg.map(([k, v]) => (
                 <div key={k} className="flex items-center gap-3 py-2">
-                  <span aria-hidden>{catIcon(k, customs)}</span>
-                  <span className="flex-1 min-w-0 truncate">{catName(k, customs)}</span>
+                  <IconeCategoria cat={k} tam={28} />
+                  <span className="flex-1 min-w-0 line-clamp-2 leading-snug break-words">{catName(k, customs)}</span>
                   <span className="text-[12px] text-ink3 w-10 text-right">{Math.round((v / total) * 100)}%</span>
                   <Money v={v} className="w-24 text-right" />
                 </div>
@@ -402,8 +404,8 @@ function EditarAreas({ teto, onClose }: { teto: number; onClose: () => void }) {
         {d.config.envelopes.map((e, i) => (
           <button key={e.id} onClick={() => setAberta(e)} className={`w-full flex items-center gap-3 py-3 text-left ${i ? "border-t border-line" : ""}`}>
             <span className="flex-1 min-w-0">
-              <span className="block truncate">{e.label}</span>
-              <span className="block text-[13px] text-ink3 truncate">
+              <span className="line-clamp-2 leading-snug break-words">{e.label}</span>
+              <span className="block text-[13px] text-ink3 line-clamp-2 leading-snug break-words">
                 {e.cats.length ? e.cats.map((c) => catName(c, customs)).join(", ") : "tudo que não está em outra área"}
               </span>
             </span>
@@ -452,9 +454,9 @@ function AreaForm({ area, gastos, teto, valor, onClose }: { area: Envelope; gast
       <div className="card px-4 mb-4">
         {gastos.map((c, i) => (
           <label key={c} className={`flex items-center gap-3 py-2.5 ${i ? "border-t border-line" : ""}`}>
-            <span aria-hidden>{catIcon(c, customs)}</span>
+            <IconeCategoria cat={c} tam={28} />
             <span className="flex-1 min-w-0">
-              <span className="block truncate">{catName(c, customs)}</span>
+              <span className="line-clamp-2 leading-snug break-words">{catName(c, customs)}</span>
               {dono(c) && !cats.includes(c) && <span className="block text-[12px] text-ink3">hoje em “{dono(c)}”</span>}
             </span>
             <input type="checkbox" checked={cats.includes(c)} className="!w-6 !h-6 accent-[var(--meu)]"
@@ -495,7 +497,7 @@ function MetaInviavel({ input, ritmo, deadline, curto }: { input: ProjectionInpu
           <li>• {quando ? <>Nesse ritmo, chega em <Money v={input.goalAmount} /> em <b>{quando}</b>.</> : "Nesse ritmo o saldo não cresce: precisa gastar menos ou ganhar mais."}</li>
         </ul>
       )}
-      <p className="text-[13px] text-ink3 mt-2">Ajuste a meta ou o prazo em Mais → Ajustes → Renda e meta.</p>
+      <p className="text-[13px] text-ink3 mt-2">Ajuste a meta ou o prazo em Mais → Configurações → Renda e meta.</p>
     </div>
   );
 }

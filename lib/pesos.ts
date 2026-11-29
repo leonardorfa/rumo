@@ -1,4 +1,5 @@
 // "Quanto é isso?": compara o peso levantado com coisas conhecidas. Pesos aproximados, só curiosidade.
+import { fitOf } from "./life";
 import type { Coisa, Data } from "./types";
 
 export const COISAS: Coisa[] = [
@@ -60,8 +61,8 @@ export function equivalente(coisas: Coisa[], kg: number, semente?: number) {
 }
 
 export const salvarCoisa = (d: Data, c: Coisa): Data => ({
-  ...d, fit: { ...(d.fit ?? { weights: [], days: {}, time: "18:00", routines: [], workouts: [] }), coisas: [...(d.fit?.coisas ?? []).filter((x) => x.nome !== c.nome), c] },
+  ...d, fit: { ...fitOf(d), coisas: [...(d.fit?.coisas ?? []).filter((x) => x.nome !== c.nome), c] },
 });
 export const apagarCoisa = (d: Data, nome: string): Data => ({
-  ...d, fit: { ...(d.fit ?? { weights: [], days: {}, time: "18:00", routines: [], workouts: [] }), coisas: (d.fit?.coisas ?? []).filter((x) => x.nome !== nome) },
+  ...d, fit: { ...fitOf(d), coisas: (d.fit?.coisas ?? []).filter((x) => x.nome !== nome) },
 });

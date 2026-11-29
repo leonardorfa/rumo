@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { faceIdSupported, hashPin, verifyFaceId } from "@/lib/lock";
+import { faceIdSupported, hashPin, verifyFaceId, avaliarPin, PIN_MIN } from "@/lib/lock";
 import { useData } from "@/lib/store";
 import { Button } from "./ui";
 
@@ -27,12 +27,13 @@ export default function Lock({ onOpen }: { onOpen: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function tentarPin(value: string) {
+  async function tentarPin(value: string, confirmado = false) {
     setPin(value);
     setErro("");
-    if (value.length < 4) return;
-    if ((await hashPin(value)) === lock.pinHash) onOpen();
-    else if (value.length >= 6) {
+    const confere = value.length >= PIN_MIN && !!lock.pinHash && (await hashPin(value)) === lock.pinHash;
+    const r = avaliarPin(value.length, confere, confirmado);
+    if (r === "abre") onOpen();
+    else if (r === "erro") {
       setErro("PIN errado.");
       setPin("");
     }
@@ -57,6 +58,9 @@ export default function Lock({ onOpen }: { onOpen: () => void }) {
           placeholder="••••••"
         />
       </label>
+      {lock.pinHash && (
+        <Button tone="primary" className="mt-3 w-full max-w-[220px]" disabled={pin.length < PIN_MIN} onClick={() => tentarPin(pin, true)}>Entrar</Button>
+      )}
       {erro && <p className="text-[13px] mt-2" style={{ color: "#ffbfb5" }}>{erro}</p>}
 
       {lock.credId && faceIdSupported() && (

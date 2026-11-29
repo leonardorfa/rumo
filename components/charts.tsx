@@ -48,7 +48,7 @@ export function CategoryBars({ data, onSelect }: { data: CatDatum[]; onSelect?: 
         <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="22%">
           {gradientesDefs()}
           <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 5" />
-          <XAxis dataKey="icon" tick={{ fontSize: 16, fill: "var(--ink2)" }} tickLine={false} axisLine={false} interval={0} />
+          <XAxis dataKey="icon" tick={{ fontSize: 10, fill: "var(--ink2)" }} tickLine={false} axisLine={false} interval={0} />
           <YAxis tick={hidden ? false : axis} tickLine={false} axisLine={false} width={hidden ? 4 : 42} tickFormatter={short} />
           {!hidden && <Tooltip {...tip} cursor={{ fill: "var(--fill)" }} formatter={(v: number, _n, p) => [brl(v), (p?.payload as CatDatum)?.name]} labelFormatter={() => ""} />}
           <Bar dataKey="value" radius={[6, 6, 0, 0]} isAnimationActive={animOn()} animationDuration={900} cursor="pointer"
@@ -67,7 +67,7 @@ export function CategoryDonut({ data, onSelect }: { data: CatDatum[]; onSelect?:
   const total = data.reduce((s, d) => s + d.value, 0);
   if (!total) return <p className="text-[13px] text-ink3">Sem gastos no mês.</p>;
   return (
-    <div className="grid grid-cols-[136px_1fr] gap-3 items-center">
+    <div className="grid grid-cols-[136px_1fr] max-[359px]:grid-cols-1 gap-3 items-center">
       <div className="h-36 relative">
         <ResponsiveContainer>
           <PieChart>
@@ -87,8 +87,8 @@ export function CategoryDonut({ data, onSelect }: { data: CatDatum[]; onSelect?:
       <ul className="flex flex-col gap-1.5 min-w-0">
         {data.map((d, i) => (
           <li key={d.key} className="flex items-center gap-2 text-[13px]">
-            <i className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: SERIES[i % SERIES.length], boxShadow: `0 0 8px ${SERIES[i % SERIES.length]}` }} />
-            <span className="flex-1 truncate text-ink2">{d.name}</span>
+            <i className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: SERIES[i % SERIES.length] }} />
+            <span className="flex-1 min-w-0 leading-snug text-ink2">{d.name}</span>
             <span className="text-ink font-semibold">{Math.round((d.value / total) * 100)}%</span>
           </li>
         ))}
@@ -143,8 +143,8 @@ export function FluxoChart({ data }: { data: { day: number; entradas: number; sa
   return (
     <div>
       <div className="flex gap-4 text-[13px] text-ink2 mb-1">
-        <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full" style={{ background: "var(--s3)", boxShadow: "0 0 8px var(--s3)" }} />Entradas</span>
-        <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full" style={{ background: "var(--s2)", boxShadow: "0 0 8px var(--s2)" }} />Saídas</span>
+        <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full" style={{ background: "var(--s3)" }} />Entradas</span>
+        <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full" style={{ background: "var(--s2)" }} />Saídas</span>
       </div>
       <div className="h-44 -ml-2">
         <ResponsiveContainer>
@@ -260,9 +260,9 @@ export function FatherChart({ data }: { data: { label: string; value: number }[]
 }
 
 /** Linha simples com linha de meta opcional. `dom` ajusta o eixo ao que importa (peso não começa em zero). */
-export function TrendChart({ data, goal, name, fmt, goalLabel, dom, eixo }: {
+export function TrendChart({ data, goal, name, fmt, goalLabel, dom, eixo, pontos = true }: {
   data: { label: string; value: number | null; extra?: number | null }[]; goal?: number; name: string; fmt?: (v: number) => string;
-  goalLabel?: string; dom?: [number | "auto", number | "auto"]; eixo?: (v: number) => string;
+  goalLabel?: string; dom?: [number | "auto", number | "auto"]; eixo?: (v: number) => string; pontos?: boolean;
 }) {
   const hidden = useContext(HideCtx);
   const f = fmt ?? ((v: number) => String(v));
@@ -284,7 +284,7 @@ export function TrendChart({ data, goal, name, fmt, goalLabel, dom, eixo }: {
           )}
           <Line dataKey="extra" stroke="var(--ink3)" strokeWidth={1.5} strokeDasharray="4 3" dot={false} connectNulls isAnimationActive={animOn()} animationDuration={900} />
           <Line dataKey="value" stroke="var(--meu)" strokeWidth={2.5} connectNulls isAnimationActive={animOn()} animationDuration={900}
-            dot={{ r: 3.5, fill: "var(--meu)", stroke: "var(--card)", strokeWidth: 2 }} activeDot={{ r: 5.5 }} />
+            dot={pontos ? { r: 3.5, fill: "var(--meu)", stroke: "var(--card)", strokeWidth: 2 } : false} activeDot={{ r: 5.5 }} />
         </LineChart>
       </ResponsiveContainer>
     </div>
@@ -365,7 +365,7 @@ export function Bars3D({ data, name, fmt, color, explica }: { data: { label: str
                 </div>
               </div>
               <span className="text-[10px] text-ink3 mt-1.5 truncate max-w-full">{d.label}</span>
-              {!hidden && <span className="text-[10px] text-ink2 truncate max-w-full">{f(d.value)}</span>}
+              {!hidden && <span className="text-[10px] text-ink2 whitespace-nowrap">{data.length >= 6 ? short(d.value) : f(d.value)}</span>}
             </div>
           );
         })}

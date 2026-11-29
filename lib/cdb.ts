@@ -13,17 +13,18 @@ const floorCent = (n: number) => Math.floor(n * 100 + 1e-6) / 100;
 /** Dias úteis por mês usados na projeção (base 252 / 12). */
 const UTEIS_MES = 21;
 
-/** Valor bruto dia a dia até hoje (para o gráfico), no máximo os últimos 150 dias. */
-export function cdbSerie(d: Data, now = new Date()) {
+/** Valor bruto até hoje (para o gráfico), nos últimos `dias`; com `passo` maior que 1, um a cada tantos dias úteis. */
+export function cdbSerie(d: Data, now = new Date(), dias = 150, passo = 1) {
   const hoje = localDay(now);
   const ts = cdbTranches(d);
   let ini = usaTranches(d) ? ts.reduce((m, t) => (!m || t.date < m ? t.date : m), "") : d.config.rendaFixaDate || (d.config.cdb.moves?.[0]?.date ?? "");
   if (!ini) return [];
-  if (ini < addDia(hoje, -150)) ini = addDia(hoje, -150);
+  if (ini < addDia(hoje, -dias)) ini = addDia(hoje, -dias);
   const out: { date: string; bruto: number }[] = [];
-  for (let x = ini; x <= hoje && out.length < 200; x = addDia(x, 1)) {
+  let util = 0;
+  for (let x = ini; x <= hoje && out.length < 800; x = addDia(x, 1)) {
     const wd = new Date(x + "T12:00:00").getDay();
-    if (x === hoje || x === ini || (wd !== 0 && wd !== 6)) out.push({ date: x, bruto: rendaFixaNow(d, new Date(x + "T12:00:00")) });
+    if (x === hoje || x === ini || (wd !== 0 && wd !== 6 && ++util % passo === 0)) out.push({ date: x, bruto: rendaFixaNow(d, new Date(x + "T12:00:00")) });
   }
   return out;
 }

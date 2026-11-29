@@ -8,81 +8,81 @@
    destaques em ciano, azul e violeta. As cores de gráfico seguem a mesma família. */
 :root {
   color-scheme: light;
-  --bg: #eef3fb;
-  --bg-glow: radial-gradient(700px 420px at 10% -8%, rgba(34, 167, 230, 0.14), transparent 62%), radial-gradient(700px 480px at 100% 6%, rgba(124, 58, 237, 0.10), transparent 58%);
+  --bg: #f2f5fb;
+  --bg-glow: radial-gradient(700px 420px at 50% -12%, rgba(59, 91, 219, 0.08), transparent 62%);
   --card: #ffffff;
-  --card-glass: linear-gradient(160deg, rgba(255, 255, 255, 0.96), rgba(244, 248, 255, 0.86));
-  --sheet: #f6f9ff;
-  --fill: #e6edfb;
-  --line: rgba(40, 80, 160, 0.14);
-  --ink: #0b1b3f;
-  --ink2: #44546f;
-  --ink3: #64748f;
-  --brand: #1d4ed8;
-  --link: #1d4ed8;
+  --card-glass: linear-gradient(180deg, #ffffff, #ffffff);
+  --sheet: #f7f9fe;
+  --fill: #eaeffa;
+  --line: rgba(30, 50, 110, 0.09);
+  --ink: #0c1535;
+  --ink2: #465270;
+  --ink3: #67728f;
+  --brand: #2f5fe0;
+  --link: #2952cc;
   --on-brand: #ffffff;
-  --meu: #2563eb;
-  --pai: #e0621f;
-  --ok: #0f9d76;
-  --alert: #d6455a;
-  --meta: #b9801c;
-  --s1: #0891b2; --s2: #7c3aed; --s3: #0f9d76; --s4: #2563eb; --s5: #db2777; --s6: #d97706;
-  --hero: linear-gradient(135deg, #0b2a73 0%, #1148b8 52%, #1a8fc7 100%);
-  --glow: 0 0 22px rgba(37, 99, 235, 0.10);
-  --shadow: 0 1px 2px rgba(11, 27, 63, 0.06), 0 10px 28px rgba(11, 27, 63, 0.07);
+  --meu: #2f6bf0;
+  --pai: #d96a1f;
+  --ok: #0c8f68;
+  --alert: #cf3d55;
+  --meta: #a97510;
+  --s1: #0a86b0; --s2: #6d4fe0; --s3: #0c8f68; --s4: #2f6bf0; --s5: #c92a77; --s6: #bd6f08;
+  --hero: linear-gradient(155deg, #14235a 0%, #1b2f78 55%, #34267a 100%);
+  --nav: rgba(255, 255, 255, 0.9);
+  --shadow: 0 1px 2px rgba(12, 21, 53, 0.05), 0 8px 24px rgba(12, 21, 53, 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #050b1f;
-    --bg-glow: radial-gradient(760px 460px at 8% -6%, rgba(34, 211, 238, 0.13), transparent 62%), radial-gradient(720px 520px at 100% 8%, rgba(139, 92, 246, 0.16), transparent 58%), radial-gradient(900px 600px at 50% 110%, rgba(37, 99, 235, 0.10), transparent 60%);
-    --card: #0c1534;
-    --card-glass: linear-gradient(160deg, rgba(110, 150, 255, 0.13), rgba(110, 150, 255, 0.04));
-    --sheet: #08102b;
-    --fill: rgba(120, 150, 255, 0.11);
-    --line: rgba(120, 160, 255, 0.17);
-    --ink: #eef3ff;
-    --ink2: #a9b9dc;
-    --ink3: #8093ba;
-    --brand: #2563eb;
-    --link: #7cc4ff;
+    --bg: #070b18;
+    --bg-glow: radial-gradient(720px 460px at 50% -14%, rgba(76, 88, 220, 0.16), transparent 64%);
+    --card: #0f1529;
+    --card-glass: linear-gradient(180deg, rgba(36, 48, 92, 0.42), rgba(20, 28, 56, 0.30));
+    --sheet: #0b1022;
+    --fill: rgba(140, 160, 230, 0.10);
+    --line: rgba(160, 178, 240, 0.10);
+    --ink: #f1f4ff;
+    --ink2: #aab5d6;
+    --ink3: #8591b5;
+    --brand: #3d6df2;
+    --link: #8fb4ff;
     --on-brand: #ffffff;
-    --meu: #4f8cff;
-    --pai: #ff8a4c;
-    --ok: #2de2b3;
-    --alert: #ff6b7a;
-    --meta: #f5c14e;
-    --s1: #22d3ee; --s2: #8b5cf6; --s3: #2de2b3; --s4: #4f8cff; --s5: #f472b6; --s6: #f5c14e;
-    --hero: linear-gradient(135deg, #0a1f5c 0%, #0c3a9a 48%, #0e8aa8 100%);
-    --glow: 0 0 26px rgba(56, 130, 255, 0.10);
-    --shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
+    --meu: #4c86ff;
+    --pai: #ff9457;
+    --ok: #34d6a4;
+    --alert: #ff7185;
+    --meta: #f2c14e;
+    --s1: #38bdf8; --s2: #9a84ff; --s3: #34d6a4; --s4: #4c86ff; --s5: #f277b5; --s6: #f2b44e;
+    --hero: linear-gradient(155deg, #101a40 0%, #131f4c 55%, #1f1a4e 100%);
+    --nav: rgba(10, 15, 31, 0.92);
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #050b1f;
-  --bg-glow: radial-gradient(760px 460px at 8% -6%, rgba(34, 211, 238, 0.13), transparent 62%), radial-gradient(720px 520px at 100% 8%, rgba(139, 92, 246, 0.16), transparent 58%), radial-gradient(900px 600px at 50% 110%, rgba(37, 99, 235, 0.10), transparent 60%);
-  --card: #0c1534;
-  --card-glass: linear-gradient(160deg, rgba(110, 150, 255, 0.13), rgba(110, 150, 255, 0.04));
-  --sheet: #08102b;
-  --fill: rgba(120, 150, 255, 0.11);
-  --line: rgba(120, 160, 255, 0.17);
-  --ink: #eef3ff;
-  --ink2: #a9b9dc;
-  --ink3: #8093ba;
-  --brand: #2563eb;
-  --link: #7cc4ff;
+  --bg: #070b18;
+  --bg-glow: radial-gradient(720px 460px at 50% -14%, rgba(76, 88, 220, 0.16), transparent 64%);
+  --card: #0f1529;
+  --card-glass: linear-gradient(180deg, rgba(36, 48, 92, 0.42), rgba(20, 28, 56, 0.30));
+  --sheet: #0b1022;
+  --fill: rgba(140, 160, 230, 0.10);
+  --line: rgba(160, 178, 240, 0.10);
+  --ink: #f1f4ff;
+  --ink2: #aab5d6;
+  --ink3: #8591b5;
+  --brand: #3d6df2;
+  --link: #8fb4ff;
   --on-brand: #ffffff;
-  --meu: #4f8cff;
-  --pai: #ff8a4c;
-  --ok: #2de2b3;
-  --alert: #ff6b7a;
-  --meta: #f5c14e;
-  --s1: #22d3ee; --s2: #8b5cf6; --s3: #2de2b3; --s4: #4f8cff; --s5: #f472b6; --s6: #f5c14e;
-  --hero: linear-gradient(135deg, #0a1f5c 0%, #0c3a9a 48%, #0e8aa8 100%);
-  --glow: 0 0 26px rgba(56, 130, 255, 0.10);
-  --shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
+  --meu: #4c86ff;
+  --pai: #ff9457;
+  --ok: #34d6a4;
+  --alert: #ff7185;
+  --meta: #f2c14e;
+  --s1: #38bdf8; --s2: #9a84ff; --s3: #34d6a4; --s4: #4c86ff; --s5: #f277b5; --s6: #f2b44e;
+  --hero: linear-gradient(155deg, #101a40 0%, #131f4c 55%, #1f1a4e 100%);
+  --nav: rgba(10, 15, 31, 0.92);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
 html,
@@ -105,43 +105,27 @@ body {
   letter-spacing: -0.02em;
 }
 
-/* Cartão de vidro: fundo translúcido, borda luminosa e brilho suave */
+/* Cartão: profundidade e contraste, sem borda luminosa. Sem desfoque de fundo: com muitos cartões ele travava a rolagem no iPhone. */
 .card {
   background: var(--card-glass), var(--card);
   border: 1px solid var(--line);
-  border-radius: 20px;
-  box-shadow: var(--shadow), var(--glow);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .card { background: var(--card-glass), rgba(8, 14, 40, 0.55); }
-}
-:root[data-theme="dark"] .card { background: var(--card-glass), rgba(8, 14, 40, 0.55); }
 
 .hero {
   background: var(--hero);
   color: #fff;
-  border: 1px solid rgba(150, 200, 255, 0.35);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04) inset, 0 18px 50px rgba(20, 90, 230, 0.28), 0 0 40px rgba(34, 211, 238, 0.10);
+  border: 1px solid rgba(150, 170, 255, 0.18);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07) inset, var(--shadow);
 }
 
-/* Botão principal em gradiente, com brilho */
-.btn-primary {
-  background: linear-gradient(135deg, #2563eb 0%, #2a8fe8 60%, #22c3ee 100%);
-  color: #fff;
-  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.35);
-}
+.btn-primary { background: linear-gradient(135deg, #3b66e8 0%, #5a55e0 100%); color: #fff; box-shadow: 0 6px 16px rgba(49, 78, 200, 0.28); }
 .btn-soft { border: 1px solid var(--line); }
 
-/* Bolha do ícone nos destaques (como nos cartões da referência) */
-.icone-brilho {
-  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
-  background: linear-gradient(145deg, rgba(110, 150, 255, 0.22), rgba(110, 150, 255, 0.06));
-  border: 1px solid var(--line);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--cor, var(--meu)) 35%, transparent);
-  color: var(--cor, var(--meu));
-}
+/* quadradinho dos ícones */
+.ic-quadro { display: grid; place-items: center; border-radius: 12px; color: var(--cor, var(--meu)); background: color-mix(in srgb, var(--cor, var(--meu)) 14%, transparent); }
+.icone-brilho { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--cor, var(--meu)); background: color-mix(in srgb, var(--cor, var(--meu)) 14%, transparent); }
 /* Setinhas de variação */
 .var-up { color: var(--ok); }
 .var-down { color: var(--alert); }
@@ -195,12 +179,12 @@ button:focus-visible {
 .anim button:not(:disabled):active, .anim .card:active { transition: transform .12s; }
 .anim button:not(:disabled):active { transform: scale(.97); }
 .anim nav button { transition: background-color .25s, color .25s, transform .12s; }
-.anim .hero { background-size: 160% 160%; animation: brilho 14s ease-in-out infinite alternate; }
-@keyframes brilho { from { background-position: 0% 40%; } to { background-position: 100% 60%; } }
 @media (prefers-reduced-motion: reduce) {
   .anim *, .anim *::before, .anim *::after { animation: none !important; transition: none !important; }
 }
 
+.sem-barra { scrollbar-width: none; }
+.sem-barra::-webkit-scrollbar { display: none; }
 .pb-tab {
   padding-bottom: calc(160px + env(safe-area-inset-bottom)); /* barra de abas + botões flutuantes */
 }
@@ -237,21 +221,30 @@ html[data-splash="off"] .abertura { display: none; }
 .abertura-nome { font-size: 30px; font-weight: 800; letter-spacing: .32em; text-indent: .32em; color: var(--ink);
   text-shadow: 0 0 22px rgba(56, 189, 248, .45); opacity: 0; animation: ab-nome 1.2s .6s ease-out forwards; }
 @keyframes ab-nome { from { opacity: 0; transform: translateY(8px); letter-spacing: .6em; } to { opacity: 1; transform: none; letter-spacing: .32em; } }
+.abertura-lema { margin-top: 6px; font-size: 15px; color: var(--ink2); opacity: 0; animation: fadein .7s 1s ease-out forwards; }
+.abertura-barra { margin-top: 28px; width: 168px; height: 4px; border-radius: 9px; background: var(--fill); overflow: hidden; }
+.abertura-barra i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #3b66e8, #8b5cf6); transform-origin: left; animation: ab-carrega 1.9s .1s cubic-bezier(.4,.1,.3,1) both; }
+/* o horizonte do planeta, no pé da tela */
+.abertura-horizonte { position: fixed; left: -40vw; right: -40vw; bottom: -150vw; height: 180vw; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, var(--bg) 82%, #16205a 100%); border-top: 1px solid rgba(125, 160, 255, .55);
+  box-shadow: 0 -14px 50px rgba(79, 99, 230, .32); animation: fadein 1.2s ease-out both; }
+@media (min-width: 600px) { .abertura-horizonte { bottom: -840px; height: 960px; left: -10vw; right: -10vw; } }
+@keyframes ab-carrega { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes abertura-sai { 0%, 82% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .abertura { display: none; } }
 
-/* abas do topo (Importar, Ajustes...) com o mesmo vidro */
-.seg-on { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(11, 27, 63, .12); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .seg-on { background: linear-gradient(160deg, rgba(100, 150, 255, .30), rgba(100, 150, 255, .10)); box-shadow: 0 0 14px rgba(80, 150, 255, .25), 0 0 0 1px rgba(130, 180, 255, .35) inset; }
-}
-:root[data-theme="dark"] .seg-on { background: linear-gradient(160deg, rgba(100, 150, 255, .30), rgba(100, 150, 255, .10)); box-shadow: 0 0 14px rgba(80, 150, 255, .25), 0 0 0 1px rgba(130, 180, 255, .35) inset; }
+/* links de texto com área de toque de dedo */
+main button.text-link, [role="dialog"] button.text-link { min-height: 34px; }
 
-/* brilho nas linhas dos gráficos */
-.recharts-line .recharts-line-curve, .recharts-area .recharts-area-curve { filter: drop-shadow(0 0 5px rgba(80, 150, 255, .5)); }
+/* botão pequeno (×, ↑, tirar): o desenho é miúdo, a área de toque não */
+.toque { min-width: 40px; min-height: 40px; display: inline-grid; place-items: center; flex-shrink: 0; }
 
-/* o cartão principal mantém o degradê azul (a regra do vidro escuro tem mais peso, então repetimos aqui) */
-:root .hero.card, :root:not([data-theme="light"]) .hero.card, :root[data-theme="dark"] .hero.card { background: var(--hero); }
+/* abas do topo: pílulas, a ativa preenchida */
+.seg { border: 1px solid var(--line); background: var(--fill); color: var(--ink2); }
+.seg-on { background: linear-gradient(135deg, #3b66e8, #5a55e0); border-color: transparent; color: #fff; }
+
+/* barra de abas */
+.barra { background: var(--nav); border-top: 1px solid var(--line); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
 
 /* cores das partes do dinheiro; o que você escolher em Cores sobrescreve estas */
 :root { --barra-meu: var(--meu); --barra-devem: var(--s3); --barra-pai: var(--pai); }

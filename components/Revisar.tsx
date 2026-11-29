@@ -1,7 +1,10 @@
 "use client";
 
+import Marca, { IconeCategoria } from "./Marca";
+import { Icone } from "./Icones";
+
 import { useRef, useState } from "react";
-import { catIcon, catName } from "@/lib/categories";
+import { catName } from "@/lib/categories";
 import { normalize, prettyName } from "@/lib/classifier";
 import { dayLabel } from "@/lib/format";
 import { topCategories } from "@/lib/insights";
@@ -57,7 +60,7 @@ export default function Revisar({ onClose }: { onClose: () => void }) {
     return (
       <Sheet open onClose={onClose} title="Revisar">
         <div className="text-center py-10">
-          <div className="text-5xl mb-3" aria-hidden>🎉</div>
+          <span className="inline-grid place-items-center text-ok mb-3"><Icone n="certo" tam={56} /></span>
           <div className="text-[20px] font-semibold">{fila.length ? "Só sobraram as que você pulou" : "Tudo revisado"}</div>
           <p className="text-ink2 mt-1">{fila.length ? `${fila.length} continuam no Extrato → Revisar.` : "O app aprendeu com cada escolha."}</p>
           {fila.length > 0 && <Button className="mt-4" onClick={() => setPulei([])}>Ver as puladas de novo</Button>}
@@ -84,6 +87,7 @@ export default function Revisar({ onClose }: { onClose: () => void }) {
           <span className="text-ok" style={{ opacity: Math.max(0, dx / 90) }}>está certo →</span>
         </div>
         <Money v={t.amount} signed className={`block text-[34px] font-bold ${t.amount > 0 ? "text-ok" : ""}`} />
+        <div className="flex justify-center mt-2"><Marca descricao={t.description} cat={t.category} tam={56} /></div>
         <div className="text-[19px] font-semibold mt-1">{prettyName(t.description)}</div>
         <div className="text-[13px] text-ink3 mt-1 break-words">{t.description}</div>
         <div className="text-[13px] text-ink3 mt-1">
@@ -91,7 +95,7 @@ export default function Revisar({ onClose }: { onClose: () => void }) {
         </div>
         {sugestao && (
           <div className="mt-3 inline-flex items-center gap-1.5 bg-fill rounded-full px-3 py-1 text-[14px]">
-            <span aria-hidden>{catIcon(sugestao, customs)}</span> O app acha que é {catName(sugestao, customs)}
+            O app acha que é {catName(sugestao, customs)}
           </div>
         )}
       </div>
@@ -105,7 +109,7 @@ export default function Revisar({ onClose }: { onClose: () => void }) {
             {atalhos.map((k) => (
               <button key={k} onClick={() => escolher(k)}
                 className={`rounded-xl px-2 py-2.5 text-[13px] leading-tight flex flex-col items-center gap-1 ${k === sugestao ? "bg-brand text-onbrand" : "bg-card"}`}>
-                <span className="text-xl" aria-hidden>{catIcon(k, customs)}</span>
+                <IconeCategoria cat={k} tam={30} />
                 {catName(k, customs)}
               </button>
             ))}

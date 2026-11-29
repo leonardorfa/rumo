@@ -54,6 +54,9 @@ export default function Abertura() {
         </g>
       </svg>
       <div className="abertura-nome">Órbita</div>
+      <div className="abertura-lema">Dinheiro, metas e treino.</div>
+      <div className="abertura-barra"><i /></div>
+      <div className="abertura-horizonte" />
     </div>
   );
 }

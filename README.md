@@ -16,10 +16,11 @@ npm run build      # gera o site estático em out/
 - **Next.js 14** com exportação estática. Cada tela é um componente em `components/`; as contas ficam em `lib/` e não dependem da interface.
 - **Dados:** um único objeto (`lib/types.ts`) guardado em `localStorage`. O backup em `.json` leva tudo.
 - **PDF do banco** é lido no próprio aparelho com pdf.js. Nada é enviado.
-- **CDI** do Banco Central é a única coisa que vem da internet automaticamente (só a taxa).
+- **Internet:** o CDI do Banco Central (só a taxa) e, se ligados, a cotação de cripto (só o símbolo), o satélite dos mapas e os logos das lojas (só o domínio da marca).
+- **Logos:** `lib/lojas.ts` reconhece a marca pela descrição; transferência para pessoa nunca vira logo.
 - **Corrida:** plano do zero à meia maratona, registro por print do Strava (Gemini) ou na mão, ritmo de cada km no mapa de satélite, percursos de Brasília e percurso desenhado por você.
 - **Assistente (opcional):** usa a chave do Gemini que você cola no app. A chave fica só no aparelho e fora do backup.
-- **Sem dados pessoais no código.** Nome, nascimento, metas e treino entram por um arquivo `.json` importado em Mais > Dados.
+- **Sem dados pessoais no código.** Nome, nascimento, metas e treino entram por um arquivo `.json` importado em Mais > Backup e restauração.
 
 ## Testes
 
@@ -27,4 +28,4 @@ npm run build      # gera o site estático em out/
 
 ## Publicar
 
-`npm run build` gera `out/`, que é um site estático e pode ir para qualquer hospedagem (Netlify, GitHub Pages, etc.).
+`npm run publicar` compila com o prefixo `/rumo` e envia `out/` para o GitHub Pages.

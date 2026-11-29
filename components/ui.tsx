@@ -1,5 +1,7 @@
 "use client";
 
+import { Icone } from "./Icones";
+
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { brl, brlSigned, monthName, shiftMonth } from "@/lib/format";
@@ -68,7 +70,7 @@ export function Card({ children, className = "", onClick }: { children: React.Re
 export function Title({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
     <div className="flex items-end justify-between pt-3 pb-3">
-      <h1 className="text-[34px] leading-tight font-bold tracking-tight">{children}</h1>
+      <h1 className="text-[28px] leading-tight font-bold tracking-tight">{children}</h1>
       {right}
     </div>
   );
@@ -77,7 +79,7 @@ export function Title({ children, right }: { children: React.ReactNode; right?: 
 export function Section({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between mt-6 mb-2 px-1">
-      <h2 className="text-[20px] font-semibold">{children}</h2>
+      <h2 className="text-[17px] font-semibold">{children}</h2>
       {action}
     </div>
   );
@@ -87,14 +89,14 @@ export function Segmented<T extends string>({ value, options, onChange }: {
   value: T; options: { value: T; label: string }[]; onChange: (v: T) => void;
 }) {
   return (
-    <div className="flex bg-fill border border-line rounded-[12px] p-[2px] text-[13px] font-medium" role="tablist">
+    <div className="flex gap-1.5 text-[13px] font-medium overflow-x-auto sem-barra" role="tablist">
       {options.map((o) => (
         <button
           key={o.value}
           role="tab"
           aria-selected={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`flex-auto px-2 whitespace-nowrap py-[7px] rounded-[8px] transition-colors ${o.value === value ? "seg-on font-semibold" : "text-ink2"}`}
+          className={`seg flex-auto px-2.5 whitespace-nowrap h-9 rounded-full transition-colors ${o.value === value ? "seg-on font-semibold" : ""}`}
         >
           {o.label}
         </button>
@@ -116,7 +118,7 @@ export function Progress({ value, max, color = "var(--meu)" }: { value: number; 
   }, [pct, anim]);
   return (
     <div className="h-2 rounded-full bg-fill overflow-hidden" role="progressbar" aria-valuenow={Math.round(pct)}>
-      <div className="h-full rounded-full" style={{ width: `${w}%`, background: over ? "var(--alert)" : `linear-gradient(90deg, ${color}, color-mix(in srgb, ${color} 55%, var(--s1)))`, boxShadow: `0 0 10px color-mix(in srgb, ${over ? "var(--alert)" : color} 50%, transparent)`, transition: anim ? "width .9s cubic-bezier(.2,.8,.2,1)" : undefined }} />
+      <div className="h-full rounded-full" style={{ width: `${w}%`, background: over ? "var(--alert)" : `linear-gradient(90deg, ${color}, color-mix(in srgb, ${color} 55%, var(--s1)))`, transition: anim ? "width .9s cubic-bezier(.2,.8,.2,1)" : undefined }} />
     </div>
   );
 }
@@ -237,9 +239,9 @@ export function Sheet({ open, onClose, title, children }: {
       <div className="sheet-in relative w-full max-w-[480px] overflow-y-auto overscroll-contain rounded-t-3xl px-4 pt-2"
         style={{ maxHeight: vv ? `${Math.min(vv.h - 8, vv.h * 0.94)}px` : "88vh", paddingBottom: "calc(20px + env(safe-area-inset-bottom))" }}>
         <div className="mx-auto mt-1 mb-3 h-1.5 w-10 rounded-full bg-line" />
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-[20px] font-semibold">{title}</h2>
-          <button onClick={onClose} className="text-link font-semibold h-9 px-2">Fechar</button>
+        <div className="flex items-center justify-between gap-3 mb-3">
+          <h2 className="min-w-0 text-[20px] leading-snug font-semibold break-words">{title}</h2>
+          <button onClick={onClose} className="shrink-0 text-link font-semibold h-9 px-2">Fechar</button>
         </div>
         {children}
       </div>
@@ -260,7 +262,7 @@ export function Expandir({ titulo, children, aberto = false, className = "" }: {
     <div className={className}>
       <button onClick={() => setOn(!on)} aria-expanded={on} className="w-full flex items-center justify-between text-link font-semibold py-1 text-left">
         <span>{titulo}</span>
-        <span aria-hidden className="inline-block transition-transform duration-300" style={{ transform: on ? "rotate(180deg)" : "none" }}>⌄</span>
+        <span aria-hidden className="inline-grid shrink-0 transition-transform duration-300" style={{ transform: on ? "rotate(180deg)" : "none" }}><Icone n="baixo" tam={18} /></span>
       </button>
       <Collapse open={on}>{children}</Collapse>
     </div>
@@ -288,7 +290,7 @@ export function Toaster() {
   return (
     <div role="status" className="fixed left-1/2 -translate-x-1/2 z-[60] bg-ink text-bg text-[15px] pl-4 pr-2 py-1.5 rounded-full shadow-lg max-w-[92vw] flex items-center gap-2"
       style={{ bottom: "calc(96px + env(safe-area-inset-bottom))" }}>
-      <span className="py-1 truncate">{msg.text}</span>
+      <span className="py-1 leading-snug line-clamp-2">{msg.text}</span>
       {msg.undo ? (
         <button className="shrink-0 font-bold underline underline-offset-2 px-2 py-1" onClick={() => { msg.undo!(); setMsg(null); }}>
           Desfazer
@@ -315,18 +317,3 @@ export function FilePick({ accept, label, onFile, onFiles, tone = "fill", classN
     </>
   );
 }
-
-
-// ---------- ícones da barra de abas (traço simples, estilo iOS) ----------
-const P = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-export const Icons = {
-  home: <svg viewBox="0 0 24 24" width="26" height="26" {...P}><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" /></svg>,
-  list: <svg viewBox="0 0 24 24" width="26" height="26" {...P}><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" /></svg>,
-  pai: <svg viewBox="0 0 24 24" width="26" height="26" {...P}><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M16 11l2 2 4-4" /></svg>,
-  meta: <svg viewBox="0 0 24 24" width="26" height="26" {...P}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.2" /></svg>,
-  cdb: <svg viewBox="0 0 24 24" width="26" height="26" {...P}><path d="M3 17l6-6 4 4 8-8M15 7h6v6" /></svg>,
-  treino: <svg viewBox="0 0 24 24" width="26" height="26" {...P}><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" /></svg>,
-  mais: <svg viewBox="0 0 24 24" width="26" height="26" {...P}><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></svg>,
-  eye: <svg viewBox="0 0 24 24" width="24" height="24" {...P}><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>,
-  eyeOff: <svg viewBox="0 0 24 24" width="24" height="24" {...P}><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.2 6.3C3.6 8 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.3-1" /></svg>,
-};

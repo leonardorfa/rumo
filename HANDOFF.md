@@ -4,10 +4,10 @@ PWA de finanças, metas de vida, treino e investimentos (Next.js 14 com exporta�
 
 ## Regras fixas
 
-- Nenhum dado pessoal no código nem no repositório: senha do PDF, nomes, CPF, nascimento, metas, treino, valores de CDB e de cripto ficam só em arquivos privados do usuário, importados no app em Mais > Dados.
-- Só saem do aparelho: o CDI do Banco Central, a pergunta opcional ao Gemini (a chave fica só no aparelho) e a cotação da Coinbase na aba Cripto (só o símbolo da moeda; dá para desligar em Mais).
+- Nenhum dado pessoal no código nem no repositório: senha do PDF, nomes, CPF, nascimento, metas, treino, valores de CDB e de cripto ficam só em arquivos privados do usuário, importados no app em Mais > Backup e restauração.
+- O que sai do aparelho está listado no `AGENTS.md` (regras do projeto).
 - Tudo que for novo deve ser personalizável e entrar no backup (o backup é o objeto `Data` inteiro).
-- Não fazer deploy manual no Netlify: só `git push origin main`.
+- Publicar com `npm run publicar` (GitHub Pages). O Netlify não é mais usado.
 - Responder em português, direto e curto, sem travessão retórico, com maiúscula no começo das frases.
 - Antes de publicar: `npm run check` (tsc + testes das contas) e `npm run build`.
 
@@ -18,5 +18,7 @@ PWA de finanças, metas de vida, treino e investimentos (Next.js 14 com exporta�
 3. **Ler o e-mail automaticamente:** não é possível sem servidor e sem acesso à conta; alternativas já explicadas ao usuário.
 
 ## O que já existe
+
+Redesenho no padrão de fintech: Início com dinheiro, limite do dia, metas em foco e treino da semana; extrato por mês, 3 meses ou ano, com logos das lojas; lista única de metas; investimentos com gráfico e carteira; Mais em menu.
 
 Janelas com animação de abrir e fechar; Distribuição e Metas explicadas no Início; limite do mês que segue o cenário (Teto, Seu ritmo, Econômico); CDB na projeção; treinos agrupados por grupo muscular; treino que guarda exercícios sem série; água; metas semanais de cardio e séries; peso total levantado; aba Investimentos (renda fixa e cripto, com histórico de entradas, preço ao vivo, alvos de lucro e perda); gráficos 3D explicados; contraste no escuro.

@@ -5,10 +5,15 @@ import type { Data } from "./types";
 
 const PW_KEY = "pdf-password";
 
+/** Há algo seu no aparelho que um backup substituiria? */
+export const temDados = (d: Data) =>
+  !!(d.txs.length || d.father.length || d.config.accountBalance || d.goals?.length || d.receivables?.length || d.cripto?.length ||
+    d.config.cdb.tranches?.length || d.fit?.workouts.length || d.fit?.routines.length || d.fit?.weights.length || d.fit?.corridas?.length);
+
 /** Restaura um .json de backup. Guarda a senha do PDF, se vier junto. */
 export async function restoreFile(f: File, confirmReplace = true): Promise<number> {
   const { data, pdfPassword } = parseBackup(await f.text());
-  if (confirmReplace && getData().txs.length && !confirm(`Substituir tudo por esse backup (${data.txs.length} transações)?`)) {
+  if (confirmReplace && temDados(getData()) && !confirm(`Substituir tudo o que está no aparelho por esse backup (${data.txs.length} transações)?`)) {
     return -1;
   }
   snapshotNow(); // o que estava no aparelho fica guardado em "estados anteriores"

@@ -1,12 +1,15 @@
 "use client";
 
+import Marca, { IconeCategoria } from "./Marca";
+import { definirSite, limparSite, siteDaLoja } from "@/lib/lojas";
+
 import { useState } from "react";
-import { catIcon, catName, pickerGroups, type CustomCat } from "@/lib/categories";
+import { catName, pickerGroups, type CustomCat } from "@/lib/categories";
 import { normalize, prettyName } from "@/lib/classifier";
 import { brl, dayLabel, localDay } from "@/lib/format";
 import { confirmTx, deleteTx, editManual, recategorize, setNote, splitTx, update, useData } from "@/lib/store";
 import type { Tx } from "@/lib/types";
-import { act, Button, Money, Sheet } from "./ui";
+import { Button, Expandir, Money, Sheet, act } from "./ui";
 
 const parse = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
 
@@ -14,12 +17,12 @@ export function TxRow({ t, onOpen }: { t: Tx; onOpen: (t: Tx) => void }) {
   const customs = useData().config.customCats;
   return (
     <button onClick={() => onOpen(t)} className="w-full flex items-center gap-3 py-2.5 text-left">
-      <span className="icone-brilho text-lg" aria-hidden>{catIcon(t.category, customs)}</span>
+      <Marca descricao={t.description} cat={t.category} />
       <span className="flex-1 min-w-0">
-        <span className="block truncate text-[16px]">{prettyName(t.description)}</span>
-        <span className="block text-[13px] text-ink3 truncate">
+        <span className="line-clamp-2 leading-snug break-words text-[16px]">{prettyName(t.description)}</span>
+        <span className="block text-[13px] text-ink3 line-clamp-2 leading-snug break-words">
           {t.review ? <><span className="pill" style={{ ["--cor" as string]: "var(--alert)" }}>Revisar</span>{" "}</> : null}
-          {t.card ? "💳 " : ""}{t.manual ? "✍️ " : ""}{t.splitFrom ? "✂️ " : ""}
+          {[t.card && "Cartão", t.manual && "Manual", t.splitFrom && "Dividida"].filter(Boolean).map((x) => `${x} · `).join("")}
           {catName(t.category, customs)}{t.category === "pay_card" ? " · as compras estão em Cartão" : ""}
           {t.installment ? ` · parcela ${t.installment}` : ""}
           {t.note ? ` · ${t.note}` : ""}
@@ -44,7 +47,7 @@ export function TxList({ txs, onOpen }: { txs: Tx[]; onOpen: (t: Tx) => void }) 
             <span>{dayLabel(day)}{day.slice(0, 4) !== String(new Date().getFullYear()) ? ` ${day.slice(0, 4)}` : ""}</span>
             <Money v={list.reduce((s, t) => s + t.amount, 0)} signed />
           </div>
-          <div className="bg-card rounded-2xl px-4 divide-y divide-line">
+          <div className="card px-4 divide-y divide-line">
             {list.map((t) => <TxRow key={t.id} t={t} onOpen={onOpen} />)}
           </div>
         </div>
@@ -66,7 +69,7 @@ export function CategoryGrid({ customs, current, onPick, only }: {
             {g.keys.map((k) => (
               <button key={k} onClick={() => onPick(k)}
                 className={`rounded-xl px-2 py-2.5 text-[13px] leading-tight flex flex-col items-center gap-1 ${current === k ? "bg-brand text-onbrand" : "bg-card"}`}>
-                <span className="text-xl" aria-hidden>{catIcon(k, customs)}</span>
+                <IconeCategoria cat={k} tam={30} />
                 {catName(k, customs)}
               </button>
             ))}
@@ -83,7 +86,7 @@ export function CategorySelect({ customs, value, onChange }: { customs: CustomCa
     <select value={value} onChange={(e) => onChange(e.target.value)} className="min-w-0 flex-1">
       {pickerGroups(customs).map((g) => (
         <optgroup key={g.label} label={g.label}>
-          {g.keys.map((k) => <option key={k} value={k}>{catIcon(k, customs)} {catName(k, customs)}</option>)}
+          {g.keys.map((k) => <option key={k} value={k}>{catName(k, customs)}</option>)}
         </optgroup>
       ))}
     </select>
@@ -136,7 +139,7 @@ export function TxSheet({ tx, onClose }: { tx: Tx | null; onClose: () => void })
 
       <div className="grid grid-cols-2 gap-2 mb-4">
         {t.manual && <Button onClick={() => setModo("editar")}>Editar valor</Button>}
-        <Button className={t.manual ? "" : "col-span-2"} onClick={() => setModo("dividir")}>✂️ Dividir</Button>
+        <Button className={t.manual ? "" : "col-span-2"} onClick={() => setModo("dividir")}>Dividir</Button>
       </div>
 
       <label className="flex items-center justify-between bg-card rounded-2xl px-4 py-3 mb-4 gap-3">
@@ -150,6 +153,7 @@ export function TxSheet({ tx, onClose }: { tx: Tx | null; onClose: () => void })
       </label>
 
       <CategoryGrid customs={customs} current={t.category} onPick={pick} />
+      <LogoDaLoja descricao={t.description} cat={t.category} />
 
       <div className="flex gap-2">
         {t.review && (
@@ -165,6 +169,29 @@ export function TxSheet({ tx, onClose }: { tx: Tx | null; onClose: () => void })
         </Button>
       </div>
     </Sheet>
+  );
+}
+
+/** O logo vem do site da marca. O app reconhece as mais comuns; aqui você corrige ou põe a da loja do bairro. */
+function LogoDaLoja({ descricao, cat }: { descricao: string; cat: string }) {
+  const d = useData();
+  const atual = siteDaLoja(d, descricao);
+  const [site, setSite] = useState(atual ?? "");
+  const limpo = limparSite(site);
+  if (d.config.prefs.logos === false) return null;
+  return (
+    <Expandir titulo="Logo desta loja" className="mt-4">
+      <div className="flex items-center gap-3 mt-2">
+        <Marca descricao={descricao} cat={cat} tam={48} />
+        <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="site da loja, ex.: loja.com.br" autoCapitalize="off" autoCorrect="off" inputMode="url" aria-label="Site da loja" />
+      </div>
+      <div className="grid grid-cols-3 gap-2 mt-2">
+        <Button tone="primary" disabled={!limpo} onClick={() => act("Logo salvo", (dd) => definirSite(dd, descricao, limpo))}>Salvar</Button>
+        <Button onClick={() => { setSite(""); act("Sem logo nesta loja", (dd) => definirSite(dd, descricao, "")); }}>Sem logo</Button>
+        <Button onClick={() => { act("Logo automático", (dd) => definirSite(dd, descricao, undefined)); setSite(siteDaLoja({ ...d, config: { ...d.config, lojas: {} } }, descricao) ?? ""); }}>Automático</Button>
+      </div>
+      <p className="text-[12px] text-ink3 mt-2">Vale para tudo com esse mesmo nome. Para buscar o logo, só o endereço do site sai do aparelho.</p>
+    </Expandir>
   );
 }
 

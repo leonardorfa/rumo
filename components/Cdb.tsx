@@ -80,7 +80,7 @@ export default function Cdb() {
         </div>
       </div></Tilt>
 
-      <div className="grid grid-cols-2 gap-2 mt-3">
+      <div className="grid grid-cols-2 gap-2 mt-3 text-[14px] [&>button]:!px-2">
         <Button tone="primary" onClick={() => setSheet("nova")}>+ Nova aplicação</Button>
         <Button onClick={() => setSheet("conferir")}>Conferir com o C6</Button>
       </div>
@@ -90,7 +90,7 @@ export default function Cdb() {
         {itens.map((i) => (
           <Card key={i.t.id} onClick={() => setAberta(i)}>
             <div className="flex justify-between items-baseline gap-2">
-              <span className="font-semibold truncate">{i.t.name}</span>
+              <span className="font-semibold line-clamp-2 leading-snug break-words">{i.t.name}</span>
               <span className="text-[12px] text-ink3 shrink-0">{dataBR(i.t.date)}</span>
             </div>
             <Money v={i.value} className="block text-[24px] font-bold" />
@@ -221,7 +221,7 @@ export default function Cdb() {
           <div className="card px-4">
             {checks.slice(0, 12).map((k, i) => (
               <div key={k.date + i} className={`py-2.5 ${i ? "border-t border-line" : ""}`}>
-                <div className="flex justify-between gap-2"><span className="text-ink2 truncate">{dataBR(k.date).slice(0, 5)} · {k.name ?? "CDB"}</span><Money v={k.c6} /></div>
+                <div className="flex justify-between gap-2"><span className="text-ink2 line-clamp-2 leading-snug break-words">{dataBR(k.date).slice(0, 5)} · {k.name ?? "CDB"}</span><Money v={k.c6} /></div>
                 <div className="text-[12px] text-ink3">O app calculava <Money v={k.app} />: diferença {k.c6 - k.app >= 0 ? "+" : "−"}<Money v={Math.abs(k.c6 - k.app)} />.</div>
               </div>
             ))}
@@ -321,7 +321,7 @@ function ConferirTodas({ onClose }: { onClose: () => void }) {
         {itens.map((i, k) => (
           <label key={i.t.id} className={`flex items-center gap-3 py-3 ${k ? "border-t border-line" : ""}`}>
             <span className="flex-1 min-w-0">
-              <span className="block truncate">{i.t.name}</span>
+              <span className="line-clamp-2 leading-snug break-words">{i.t.name}</span>
               <span className="block text-[12px] text-ink3">{dataBR(i.t.date)} · o app calcula {brl(i.value)}{Math.abs(dif[k]) >= 0.005 ? ` · ${dif[k] > 0 ? "+" : "−"}${brl(Math.abs(dif[k]))}` : ""}</span>
             </span>
             <input inputMode="decimal" className="num !w-32 text-right" value={v[i.t.id]} onChange={(e) => setV({ ...v, [i.t.id]: e.target.value })} aria-label={`Valor de ${i.t.name}`} />

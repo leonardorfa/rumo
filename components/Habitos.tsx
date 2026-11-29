@@ -4,7 +4,7 @@ import { useState } from "react";
 import { shareFile } from "@/lib/backup";
 import { localDay } from "@/lib/format";
 import {
-  addAgua, aplicarObjetivo, OBJETIVOS, ALVOS_PADRAO, alvosOf, aguaMarcos, aguaOf, aguaSemana, AGUA_PADRAO, buildAguaIcs, feitoNaSemana, fmtAgua, GRUPOS, pesoLevantado, setAgua, setAlvos,
+  addAgua, aplicarObjetivo, fitOf, OBJETIVOS, ALVOS_PADRAO, alvosOf, aguaMarcos, aguaOf, aguaSemana, AGUA_PADRAO, buildAguaIcs, feitoNaSemana, fmtAgua, GRUPOS, pesoLevantado, setAgua, setAlvos,
 } from "@/lib/life";
 import { update, useData } from "@/lib/store";
 import { Equivalencia, LinhaEquivalencia, MinhasComparacoes } from "./Equivalencia";
@@ -45,10 +45,10 @@ export function AguaCard() {
             );
           })}
         </div>
-        <div className="grid grid-cols-3 gap-2 mt-3">
-          <Button className="!h-10" onClick={() => update((dd) => addAgua(dd, -a.copoMl))} disabled={ml <= 0}>− {a.copoMl} ml</Button>
-          <Button tone="primary" className="!h-10" onClick={() => update((dd) => addAgua(dd, a.copoMl))}>+ {a.copoMl} ml</Button>
-          <Button className="!h-10" onClick={() => update((dd) => addAgua(dd, 500))}>+ 500 ml</Button>
+        <div className="grid grid-cols-3 gap-2 mt-3 text-[13px]">
+          <Button className="!h-10 !px-2 whitespace-nowrap" onClick={() => update((dd) => addAgua(dd, -a.copoMl))} disabled={ml <= 0}>− {a.copoMl} ml</Button>
+          <Button tone="primary" className="!h-10 !px-2 whitespace-nowrap" onClick={() => update((dd) => addAgua(dd, a.copoMl))}>+ {a.copoMl} ml</Button>
+          <Button className="!h-10 !px-1 whitespace-nowrap" onClick={() => update((dd) => addAgua(dd, 500))}>+ 500 ml</Button>
         </div>
         <div className="text-[12px] text-ink3 mt-3">Semana: {fmtAgua(sem.ml)} de {fmtAgua(sem.meta)}</div>
         <div className="mt-1"><Progress value={Math.min(sem.ml, sem.meta)} max={sem.meta} color="var(--s3)" /></div>
@@ -79,8 +79,8 @@ function AguaConfig({ onClose }: { onClose: () => void }) {
         {hs.map((h, i) => (
           <div key={i} className={`flex items-center gap-3 py-2 ${i ? "border-t border-line" : ""}`}>
             <span className="flex-1 text-ink2">{ok ? fmtAgua(Math.round(m * 1000 / hs.length)) : "—"} até</span>
-            <input type="time" value={h} onChange={(e) => setHs(hs.map((x, y) => (y === i ? e.target.value : x)))} className="!w-[120px]" />
-            <button className="text-ink3 px-2" aria-label="Tirar horário" disabled={hs.length <= 1} onClick={() => setHs(hs.filter((_, y) => y !== i))}>×</button>
+            <input type="time" aria-label={`Horário ${i + 1}`} value={h} onChange={(e) => setHs(hs.map((x, y) => (y === i ? e.target.value : x)))} className="!w-[120px]" />
+            <button className="toque text-ink3 px-2" aria-label="Tirar horário" disabled={hs.length <= 1} onClick={() => setHs(hs.filter((_, y) => y !== i))}>×</button>
           </div>
         ))}
         <button className="w-full text-left py-3 text-link font-semibold border-t border-line" onClick={() => setHs([...hs, "22:00"])}>+ Horário</button>
@@ -88,7 +88,7 @@ function AguaConfig({ onClose }: { onClose: () => void }) {
       <Button tone="primary" className="w-full mb-2" disabled={!ok} onClick={() => { update((dd) => setAgua(dd, { metaMl: Math.round(m * 1000), copoMl: Math.round(c), horarios: hs.filter(Boolean) })); onClose(); }}>Salvar</Button>
       <Button className="w-full mb-2" disabled={!ok} onClick={async () => {
         update((dd) => setAgua(dd, { metaMl: Math.round(m * 1000), copoMl: Math.round(c), horarios: hs.filter(Boolean) }));
-        const ok2 = await shareFile(new File([buildAguaIcs({ ...d, fit: { ...(d.fit ?? { weights: [], days: {}, time: "18:00", routines: [], workouts: [] }), agua: { ...a, metaMl: Math.round(m * 1000), horarios: hs.filter(Boolean) } } })], "lembretes-agua.ics", { type: "text/calendar" }));
+        const ok2 = await shareFile(new File([buildAguaIcs({ ...d, fit: { ...fitOf(d), agua: { ...a, metaMl: Math.round(m * 1000), horarios: hs.filter(Boolean) } } })], "lembretes-agua.ics", { type: "text/calendar" }));
         if (ok2) toast("Abra o arquivo e escolha “Adicionar tudo” para criar os lembretes");
       }}>Criar lembretes no calendário</Button>
       <Button className="w-full" onClick={() => { setMeta(String(AGUA_PADRAO.metaMl / 1000)); setCopo(String(AGUA_PADRAO.copoMl)); setHs(AGUA_PADRAO.horarios); }}>Voltar ao padrão (3 L, 3 horários)</Button>

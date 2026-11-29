@@ -13,7 +13,9 @@ import { Bars3D, BarsChart, MiniTrend, TrendChart } from "./charts";
 import CalendarioTreino from "./CalendarioTreino";
 import CorridaAba from "./Corrida";
 import { corridasOf, gerarPlano, planoDe, proximaSessao } from "@/lib/corrida";
-import { RingTile } from "./Destaques";
+import { Ring } from "./Destaques";
+import { Icone } from "./Icones";
+import { constancia } from "@/lib/metas";
 import { AguaCard, MetasSemana, PesoLevantado, PesoResumo } from "./Habitos";
 import { LinhaEquivalencia } from "./Equivalencia";
 import { fmtPeso } from "@/lib/pesos";
@@ -70,8 +72,9 @@ function Hoje({ onCorrida }: { onCorrida: () => void }) {
   return (
     <>
       <PainelDoTreino />
+      <Incentivo />
       <CorridaDeHoje onAbrir={onCorrida} />
-      <Card className={semRotinas ? "mt-3" : "mt-3"}>
+      <Card className="mt-3">
         <div className="text-[13px] text-ink3">{WEEKDAYS[wd]}, {dataBR(hoje).slice(0, 5)}</div>
         {feitoHoje ? (
           <>
@@ -107,7 +110,7 @@ function Hoje({ onCorrida }: { onCorrida: () => void }) {
             {f.routines.map((r) => (
               <button key={r.id} onClick={() => comecar(r)} className="rounded-xl bg-fill px-4 py-3 text-left">
                 <span className="block font-semibold">{r.name}</span>
-                <span className="block text-[12px] text-ink3 truncate">{r.exercises.join(", ")}</span>
+                <span className="block text-[12px] text-ink3 line-clamp-2 leading-snug break-words">{r.exercises.join(", ")}</span>
               </button>
             ))}
             <Button tone={semRotinas ? "primary" : "fill"} className="w-full" onClick={() => comecar()}>Treino livre (escolho na hora)</Button>
@@ -134,9 +137,18 @@ function Hoje({ onCorrida }: { onCorrida: () => void }) {
         </div>
         <div className="flex justify-between text-[14px] mt-3">
           <span>{ws.previstos ? <><b>{ws.feitos}</b> de {ws.previstos} treinos</> : "Defina seus dias na aba Plano"}</span>
-          {ws.seguidas > 0 && <span className="text-ok">🔥 {ws.seguidas} semana{ws.seguidas === 1 ? "" : "s"} seguida{ws.seguidas === 1 ? "" : "s"}</span>}
+          {ws.seguidas > 0 && <span className="text-ok">{ws.seguidas} semana{ws.seguidas === 1 ? "" : "s"} seguida{ws.seguidas === 1 ? "" : "s"}</span>}
         </div>
       </Card>
+
+      {f.workouts.length > 0 && (
+        <>
+          <Section action={<span className="text-[12px] text-ink3">kg por semana</span>}>Seu progresso</Section>
+          <Card>
+            <BarsChart name="Volume (kg)" data={weeklyVolume(d, 8).map((v) => ({ label: v.label, value: v.volume }))} color="var(--s4)" />
+          </Card>
+        </>
+      )}
 
       <PesoResumo />
       <MetasSemana />
@@ -150,7 +162,7 @@ function Hoje({ onCorrida }: { onCorrida: () => void }) {
             <div className="flex items-baseline gap-2 flex-wrap">
               <span className="text-[28px] font-bold num">{num(ult.kg)} kg</span>
               <span className="text-ink3 text-[13px]">em {dataBR(ult.date).slice(0, 5)}</span>
-              {tend !== null && <span className={`text-[13px] font-semibold ${tend > 0 ? "text-ok" : "text-ink2"}`}>{tend > 0 ? "▲ +" : tend < 0 ? "▼ " : ""}{num(tend, 2)} kg/sem</span>}
+              {tend !== null && <span className={`text-[13px] font-semibold ${tend > 0 ? "text-ok" : "text-ink2"}`}>{tend > 0 ? "▲ +" : tend < 0 ? "▼ " : ""}{num(Math.abs(tend), 2)} kg/sem</span>}
             </div>
             {meta && (() => {
               const s = goalStatus(d, meta);
@@ -178,10 +190,10 @@ function Hoje({ onCorrida }: { onCorrida: () => void }) {
               return (
                 <button key={w.id} onClick={() => setTreino({ w })} className={`w-full flex items-center gap-3 py-3 text-left ${i ? "border-t border-line" : ""}`}>
                   <span className="flex-1 min-w-0">
-                    <span className="block truncate">{WEEKDAYS[new Date(w.date + "T12:00:00").getDay()].slice(0, 3)} {dataBR(w.date).slice(0, 5)}{r ? ` · ${r.name}` : w.nome ? ` · ${w.nome}` : ""}</span>
-                    <span className="block text-[12px] text-ink3 truncate">{[...new Set(w.sets.map((s) => s.ex))].join(", ")}</span>
+                    <span className="line-clamp-2 leading-snug break-words">{WEEKDAYS[new Date(w.date + "T12:00:00").getDay()].slice(0, 3)} {dataBR(w.date).slice(0, 5)}{r ? ` · ${r.name}` : w.nome ? ` · ${w.nome}` : ""}</span>
+                    <span className="block text-[12px] text-ink3 line-clamp-2 leading-snug break-words">{[...new Set(w.sets.map((s) => s.ex))].join(", ")}</span>
                   </span>
-                  {rec.length > 0 && <span className="text-[12px] text-ok font-semibold shrink-0">🏆 {rec.length}</span>}
+                  {rec.length > 0 && <span className="flex items-center gap-1 text-[12px] text-ok font-semibold shrink-0" aria-label={`${rec.length} recorde${rec.length === 1 ? "" : "s"}`}><Icone n="trofeu" tam={14} />{rec.length}</span>}
                   <span className="text-ink3 text-xl" aria-hidden>›</span>
                 </button>
               );
@@ -281,7 +293,7 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
     const cardio: Cardio | undefined = Number.isFinite(min) && min > 0 ? { tipo: cTipo.trim() || "Cardio", min } : undefined;
     const novo: Workout = { id: w?.id ?? "", date: data, routineId: rotId || undefined, note: nota.trim() || undefined, cardio, sets, pend, ...(w?.nome && !rotId ? { nome: w.nome } : {}) };
     let recs: string[] = [];
-    act(() => (recs.length ? `🏆 Recorde: ${recs.join(", ")}` : "Treino salvo"), (dd) => {
+    act(() => (recs.length ? `Recorde: ${recs.join(", ")}` : "Treino salvo"), (dd) => {
       const out = saveWorkout(dd, novo);
       const salvo = fitOf(out).workouts.find((x) => (w ? x.id === w.id : x.date === data && x.sets.length === sets.length && x.sets[0]?.ex === sets[0]?.ex)) ?? novo;
       recs = recordsOf(out, salvo);
@@ -313,8 +325,8 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
         return (
           <div key={i} className="card p-3 mb-3">
             <div className="flex justify-between items-start gap-2">
-              <button className="font-semibold text-left min-w-0" onClick={() => setRenomear(b.ex)} aria-label={`Editar o nome de ${b.ex}`}>{b.ex} <span className="text-ink3 text-[13px]" aria-hidden>✎</span></button>
-              <button className="text-ink3 text-[13px] px-1" onClick={() => setBlocos(blocos.filter((_, x) => x !== i))}>tirar</button>
+              <button className="font-semibold text-left min-w-0 min-h-[40px]" onClick={() => setRenomear(b.ex)} aria-label={`Editar o nome de ${b.ex}`}>{b.ex} <span className="text-ink3 text-[13px]" aria-hidden>✎</span></button>
+              <button className="toque text-ink3 text-[13px] px-1" onClick={() => setBlocos(blocos.filter((_, x) => x !== i))}>tirar</button>
             </div>
             <div className="text-[12px] text-ink3 mb-2">
               {ult ? `última vez (${dataBR(ult.date).slice(0, 5)}): ${ult.sets.map((s) => `${num(s.kg)}×${s.reps}${s.aq ? " (aq.)" : ""}`).join(", ")}` : "primeira vez"}
@@ -327,7 +339,7 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
                   <input inputMode="numeric" className="num text-center !px-1" placeholder="reps" value={s.reps} onChange={(e) => set(i, j, { reps: e.target.value })} aria-label={`Repetições da série ${j + 1}`} />
                   <button type="button" aria-pressed={!!s.aq} aria-label={`Série ${j + 1} é aquecimento`} onClick={() => set(i, j, { aq: !s.aq })}
                     className={`h-9 rounded-xl text-[12px] font-semibold ${s.aq ? "bg-ok text-[#031a14]" : "bg-fill text-ink3"}`}>Aq</button>
-                  <button className="text-ink3" aria-label="Tirar série" onClick={() => setBlocos(blocos.map((x, y) => (y === i ? { ...x, sets: x.sets.filter((_, z) => z !== j) } : x)))}>×</button>
+                  <button className="toque text-ink3" aria-label="Tirar série" onClick={() => setBlocos(blocos.map((x, y) => (y === i ? { ...x, sets: x.sets.filter((_, z) => z !== j) } : x)))}>×</button>
                 </div>
               ))}
             </div>
@@ -463,7 +475,7 @@ export function PesoSheet({ onClose }: { onClose: () => void }) {
             <div key={w.date} className={`flex items-center gap-3 py-2.5 ${i ? "border-t border-line" : ""}`}>
               <span className="flex-1 text-ink2">{dataBR(w.date)}</span>
               <span className="num font-semibold">{num(w.kg)} kg</span>
-              <button className="text-ink3 px-1" aria-label="Apagar" onClick={() => act("Peso apagado", (dd) => deleteWeight(dd, w.date))}>×</button>
+              <button className="toque text-ink3 px-1" aria-label="Apagar" onClick={() => act("Peso apagado", (dd) => deleteWeight(dd, w.date))}>×</button>
             </div>
           ))}
         </div>
@@ -502,7 +514,7 @@ function Progresso() {
         <Card className="text-ink2">Registre treinos na aba Hoje e a evolução de cada exercício aparece aqui.</Card>
       ) : (
         <>
-          <select value={atual} onChange={(e) => setEx(e.target.value)} className="mb-3">
+          <select aria-label="Exercício do gráfico" value={atual} onChange={(e) => setEx(e.target.value)} className="mb-3">
             {agrupar(comHist, (e) => grupoDe(d, e)).map((g) => (
               <optgroup key={g.grupo} label={g.grupo}>{g.itens.map((e) => <option key={e} value={e}>{e}</option>)}</optgroup>
             ))}
@@ -560,7 +572,7 @@ function PorTreino() {
   return (
     <>
       <Section>Por treino</Section>
-      <select value={r.id} onChange={(e) => setRid(e.target.value)} className="mb-3">
+      <select aria-label="Treino" value={r.id} onChange={(e) => setRid(e.target.value)} className="mb-3">
         {f.routines.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
       </select>
       <div className="flex flex-col gap-3">
@@ -601,7 +613,7 @@ function PorTreino() {
   );
 }
 
-/** Os quatro números da semana, cada um com seu anel: treinos, séries, cardio e água de hoje. */
+/** A semana num anel grande, com séries, cardio e água embaixo. */
 function PainelDoTreino() {
   const d = useData();
   const ws = weekStats(d);
@@ -611,13 +623,53 @@ function PainelDoTreino() {
   const seriesFeitas = Object.values(feito.series).reduce((a, b) => a + b, 0);
   const seriesAlvo = Object.values(al.series).reduce((a, b) => a + b, 0);
   const aguaHoje = ag.log[localDay()] ?? 0;
-  const pct = (a: number, b: number) => (b > 0 ? `${Math.min(999, Math.round((a / b) * 100))}%` : "–");
+  const caixas = [
+    { t: "Séries", v: String(seriesFeitas), de: `de ${seriesAlvo}`, a: seriesFeitas, b: seriesAlvo, cor: "var(--s1)" },
+    { t: "Cardio", v: `${feito.cardio} min`, de: `de ${al.cardioMin}`, a: feito.cardio, b: al.cardioMin, cor: "var(--s2)" },
+    { t: "Água hoje", v: fmtAgua(aguaHoje), de: `de ${fmtAgua(ag.metaMl)}`, a: aguaHoje, b: ag.metaMl, cor: "var(--s4)" },
+  ];
   return (
-    <div className="grid grid-cols-2 gap-3 mt-1">
-      <RingTile cor="var(--s3)" label="Treinos na semana" value={ws.feitos} max={Math.max(1, ws.previstos)} centro={`${ws.feitos}/${ws.previstos}`} sub={ws.previstos ? `${ws.feitos} de ${ws.previstos}` : "defina em Plano"} />
-      <RingTile cor="var(--s1)" label="Séries na semana" value={seriesFeitas} max={Math.max(1, seriesAlvo)} centro={pct(seriesFeitas, seriesAlvo)} sub={`${seriesFeitas} de ${seriesAlvo}`} />
-      <RingTile cor="var(--s2)" label="Cardio na semana" value={feito.cardio} max={Math.max(1, al.cardioMin)} centro={pct(feito.cardio, al.cardioMin)} sub={`${feito.cardio} de ${al.cardioMin} min`} />
-      <RingTile cor="var(--s4)" label="Água de hoje" value={aguaHoje} max={Math.max(1, ag.metaMl)} centro={pct(aguaHoje, ag.metaMl)} sub={`${fmtAgua(aguaHoje)} de ${fmtAgua(ag.metaMl)}`} />
+    <>
+      <div className="card p-4 mt-1 grid justify-items-center">
+        <Ring value={ws.feitos} max={Math.max(1, ws.previstos)} size={168} stroke={13} cor="var(--s4)">
+          <span className="text-[38px] font-extrabold num leading-none">{ws.previstos ? `${ws.feitos}/${ws.previstos}` : ws.feitos}</span>
+          <span className="text-[12px] text-ink3 mt-1">treino{(ws.previstos || ws.feitos) === 1 ? "" : "s"}<br />na semana</span>
+        </Ring>
+        {!ws.previstos && <p className="text-[12px] text-ink3 mt-2">Escolha seus dias na aba Plano para ter uma meta.</p>}
+      </div>
+      <div className="grid grid-cols-3 gap-2 mt-2">
+        {caixas.map((x) => (
+          <div key={x.t} className="card p-3 text-center min-w-0">
+            <div className="text-[11px] text-ink3">{x.t}</div>
+            <div className="text-[17px] font-bold num leading-tight mt-0.5">{x.v}</div>
+            <div className="text-[11px] text-ink3 mb-1.5">{x.de}</div>
+            <Progress value={x.a} max={Math.max(1, x.b)} color={x.cor} />
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Uma frase sobre a sua semana, só com o que foi registrado. */
+function Incentivo() {
+  const d = useData();
+  const ws = weekStats(d);
+  const pct = constancia(d, 4);
+  if (!fitOf(d).workouts.length) return null;
+  const faltam = ws.previstos - ws.feitos;
+  const [titulo, texto] = ws.previstos && faltam <= 0
+    ? ["Semana completa", "Todos os treinos previstos foram feitos."]
+    : ws.seguidas > 0
+      ? [`${ws.seguidas} semana${ws.seguidas === 1 ? "" : "s"} seguida${ws.seguidas === 1 ? "" : "s"}`, `Faltam ${faltam} treino${faltam === 1 ? "" : "s"} para manter a sequência.`]
+      : ["Cada treino conta", ws.previstos ? `Faltam ${faltam} nesta semana.` : `${ws.feitos} nesta semana.`];
+  return (
+    <div className="card p-3.5 mt-3 flex items-center gap-3">
+      <span className="ic-quadro w-10 h-10" style={{ ["--cor" as string]: "var(--meta)" }}><Icone n={ws.seguidas > 0 ? "chama" : "trofeu"} /></span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-[14px] font-semibold">{titulo}</span>
+        <span className="block text-[12px] text-ink3">{texto}{pct !== null ? ` Últimas 4 semanas: ${pct}%.` : ""}</span>
+      </span>
     </div>
   );
 }
@@ -650,7 +702,7 @@ function MeusExercicios() {
               <button key={e} onClick={() => (juntando ? marcar(e) : setAberto(e))} aria-pressed={juntando ? escolhidos.includes(e) : undefined}
                 className="w-full flex items-center gap-3 py-3 text-left border-t border-line first:border-t-0">
                 {juntando && <span className={`w-6 h-6 shrink-0 rounded-full grid place-items-center text-[13px] ${escolhidos.includes(e) ? "bg-ok text-[#031a14]" : "border-2 border-line text-transparent"}`} aria-hidden>✓</span>}
-                <span className="flex-1 min-w-0 truncate">{e}</span>
+                <span className="flex-1 min-w-0 line-clamp-2 leading-snug break-words">{e}</span>
                 {juntando ? <span className="text-[12px] text-ink3 shrink-0">{contaSeries(seriesDoExercicio(d, e))}</span> : <span className="text-ink3" aria-hidden>✎</span>}
               </button>
             ))}
@@ -793,8 +845,8 @@ function Plano() {
               <span className="flex-1 min-w-0">
                 {!pl ? <span className="text-ink3">Descanso</span> : (
                   <>
-                    <span className="block truncate">{pl.name}</span>
-                    <span className="block text-[12px] text-ink3 truncate">
+                    <span className="line-clamp-2 leading-snug break-words">{pl.name}</span>
+                    <span className="block text-[12px] text-ink3 line-clamp-2 leading-snug break-words">
                       {pl.routine ? [pl.focus && `ênfase ${pl.focus}`, pl.minutes && `${pl.minutes} min`, pl.cardio && `${pl.cardio.tipo} ${pl.cardio.min} min`, `${pl.exercises.length} exercícios`].filter(Boolean).join(" · ") : "você escolhe os exercícios na hora"}
                     </span>
                   </>
@@ -819,7 +871,7 @@ function Plano() {
               <button key={r.id} onClick={() => setRot({ r })} className="w-full flex items-center gap-3 py-3 text-left border-t border-line first:border-t-0">
                 <span className="flex-1 min-w-0">
                   <span className="block">{r.name}</span>
-                  <span className="block text-[12px] text-ink3 truncate">{r.exercises.join(", ") || "sem exercícios"}</span>
+                  <span className="block text-[12px] text-ink3 line-clamp-2 leading-snug break-words">{r.exercises.join(", ") || "sem exercícios"}</span>
                 </span>
                 <span className="text-ink3 text-xl" aria-hidden>›</span>
               </button>
@@ -887,8 +939,8 @@ function DiaSheet({ wd, onClose, onEditar, onNova }: { wd: number; onClose: () =
             {f.routines.map((r) => (
               <div key={r.id} className="flex items-center gap-3 py-3 border-t border-line">
                 <button onClick={() => escolher(r.id)} className="flex-1 min-w-0 text-left">
-                  <span className="block truncate">{r.name}</span>
-                  <span className="block text-[12px] text-ink3 truncate">{resumoRotina(r)}</span>
+                  <span className="line-clamp-2 leading-snug break-words">{r.name}</span>
+                  <span className="block text-[12px] text-ink3 line-clamp-2 leading-snug break-words">{resumoRotina(r)}</span>
                 </button>
                 {v === r.id && <span className="text-ok font-bold">✓</span>}
                 <button className="text-link text-[13px] font-semibold px-1" onClick={() => onEditar(r)}>Editar</button>
@@ -910,8 +962,8 @@ function DiaSheet({ wd, onClose, onEditar, onNova }: { wd: number; onClose: () =
             <div className="text-[12px] text-ink3 px-1 mb-1">Exercícios a mais neste dia</div>
             {extra.map((x, i) => (
               <div key={x + i} className="flex items-center gap-2 py-2 border-t border-line">
-                <span className="flex-1 min-w-0 truncate">{x}</span>
-                <button className="text-ink3 px-2" aria-label="Tirar" onClick={() => setExtra(extra.filter((_, y) => y !== i))}>×</button>
+                <span className="flex-1 min-w-0 line-clamp-2 leading-snug break-words">{x}</span>
+                <button className="toque text-ink3 px-2" aria-label="Tirar" onClick={() => setExtra(extra.filter((_, y) => y !== i))}>×</button>
               </div>
             ))}
             <Button className="w-full mt-2 !h-9" onClick={() => setAdd(true)}>+ Exercício só neste dia</Button>
@@ -957,9 +1009,9 @@ function RotinaForm({ r, paraDia, onClose }: { r: Routine | null; paraDia?: numb
       <div className="card px-4 mb-3">
         {exs.map((e, i) => (
           <div key={e + i} className={`flex items-center gap-2 py-2.5 ${i ? "border-t border-line" : ""}`}>
-            <span className="flex-1 min-w-0 truncate">{e}</span>
-            <button className="text-ink3 px-2" aria-label="Subir" disabled={!i} onClick={() => setExs(exs.map((x, y) => (y === i - 1 ? exs[i] : y === i ? exs[i - 1] : x)))}>↑</button>
-            <button className="text-ink3 px-2" aria-label="Tirar" onClick={() => setExs(exs.filter((_, y) => y !== i))}>×</button>
+            <span className="flex-1 min-w-0 line-clamp-2 leading-snug break-words">{e}</span>
+            <button className="toque text-ink3 px-2" aria-label="Subir" disabled={!i} onClick={() => setExs(exs.map((x, y) => (y === i - 1 ? exs[i] : y === i ? exs[i - 1] : x)))}>↑</button>
+            <button className="toque text-ink3 px-2" aria-label="Tirar" onClick={() => setExs(exs.filter((_, y) => y !== i))}>×</button>
           </div>
         ))}
         {!exs.length && <div className="py-3 text-ink3">Nenhum exercício ainda.</div>}

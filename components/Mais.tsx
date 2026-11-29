@@ -1,10 +1,13 @@
 "use client";
 
+import { IconeCategoria } from "./Marca";
+import { Icone, type NomeIcone } from "./Icones";
+
 import { useMemo, useState } from "react";
-import { CATEGORIES, KINDS, catIcon, catName, pickerGroups } from "@/lib/categories";
+import { CATEGORIES, KINDS, catName, pickerGroups } from "@/lib/categories";
 import { etapaPdf, LeituraDemorou, NeedsPassword, pdfToText } from "@/lib/pdf";
 import { parseInvoiceText, type ParsedInvoice } from "@/lib/invoice";
-import { faceIdSupported, hashPin, registerFaceId } from "@/lib/lock";
+import { faceIdSupported, hashPin, registerFaceId, travaValida } from "@/lib/lock";
 import { prettyName } from "@/lib/classifier";
 import { addCategory, cdbNet, cdbPrincipalNow, conferirCdb, deleteInvoice, invoiceOpen, toggleInvoicePaid, deleteCategory, deleteRule, editCategory, importInvoice, importParsed, changesSinceBackup, getData, lastCdi, listSnapshots, rendaFixaNow, restoreSnapshot, setData, setLock, update, useData, type ImportStats } from "@/lib/store";
 import { refreshCdi } from "@/lib/cdi";
@@ -33,20 +36,34 @@ async function atualizarApp() {
   location.replace(location.pathname + "?v=" + Date.now());
 }
 
-export default function Mais({ goReview, goCdb }: { goReview: () => void; goCdb: () => void }) {
+type Parte = "importar" | "ajustes" | "aparencia" | "dados" | "seguranca" | "sobre";
+const PARTES: { id: Parte; titulo: string; sub: string; icone: NomeIcone }[] = [
+  { id: "importar", titulo: "Importar extrato e fatura", sub: "PDF ou texto do C6", icone: "importar" },
+  { id: "ajustes", titulo: "Configurações", sub: "Nome, renda, contas fixas e categorias", icone: "engrenagem" },
+  { id: "aparencia", titulo: "Aparência", sub: "Tema e animações", icone: "paleta" },
+  { id: "dados", titulo: "Backup e restauração", sub: "Salvar, restaurar e exportar", icone: "nuvem" },
+  { id: "seguranca", titulo: "Segurança", sub: "PIN e Face ID", icone: "cadeado" },
+  { id: "sobre", titulo: "Sobre o Órbita", sub: "Versão, atualização e privacidade", icone: "info" },
+];
+
+export default function Mais({ goReview, goCdb, onBloquear }: { goReview: () => void; goCdb: () => void; onBloquear: () => void }) {
   const d = useData();
   const [stats, setStats] = useState<ImportStats | null>(null);
   const [paste, setPaste] = useState(false);
   const [rules, setRules] = useState(false);
   const [cats, setCats] = useState(false);
   const days = d.lastBackup ? Math.floor((Date.now() - Date.parse(d.lastBackup)) / 86400000) : null;
-  const [aba, setAba] = useState<"importar" | "ajustes" | "dados">(() => {
-    try { return (localStorage.getItem("aba-mais") as "importar" | "ajustes" | "dados") || "importar"; } catch { return "importar"; }
+  // "aba-mais" é um pedido de uma vez só (ex.: a tela de boas-vindas abre direto a importação)
+  const [aba, setAba] = useState<Parte | null>(() => {
+    try {
+      const v = localStorage.getItem("aba-mais");
+      localStorage.removeItem("aba-mais");
+      return PARTES.find((x) => x.id === v)?.id ?? null;
+    } catch { return null; }
   });
-  const trocarAba = (v: "importar" | "ajustes" | "dados") => {
-    setAba(v);
-    try { localStorage.setItem("aba-mais", v); } catch { /* ok */ }
-  };
+  const abrir = (v: Parte | null) => { setAba(v); window.scrollTo(0, 0); };
+  const nome = d.config.prefs.name;
+  const trava = travaValida(d.config.lock);
 
   function runImport(text: string) {
     const p = parseStatementText(text);
@@ -66,11 +83,39 @@ export default function Mais({ goReview, goCdb }: { goReview: () => void; goCdb:
 
   return (
     <div>
-      <Title>Mais</Title>
-      <div className="sticky top-0 z-20 -mx-4 px-4 pb-2 bg-bg" style={{ paddingTop: "max(4px, env(safe-area-inset-top))" }}>
-        <Segmented value={aba} onChange={trocarAba}
-          options={[{ value: "importar", label: "Importar" }, { value: "ajustes", label: "Ajustes" }, { value: "dados", label: "Dados" }]} />
-      </div>
+      {aba ? (
+        <>
+          <button onClick={() => abrir(null)} className="flex items-center gap-1 text-link font-semibold min-h-[44px] mt-1"><Icone n="seta" tam={16} className="rotate-180" />Mais</button>
+          <h1 className="text-[26px] font-bold leading-tight">{PARTES.find((x) => x.id === aba)!.titulo}</h1>
+        </>
+      ) : (
+        <>
+          <Title>Mais</Title>
+          <Card onClick={() => abrir("ajustes")} className="flex items-center gap-3">
+            <span className="w-12 h-12 shrink-0 rounded-full btn-primary grid place-items-center font-bold">{nome ? nome.slice(0, 2).toUpperCase() : <Icone n="usuario" />}</span>
+            <span className="flex-1 min-w-0">
+              <span className="block font-semibold line-clamp-2 leading-snug break-words">{nome || "Como o app te chama?"}</span>
+              <span className="block text-[13px] text-ink3">Órbita · versão {process.env.NEXT_PUBLIC_VERSION}</span>
+            </span>
+            <span className="text-ink3"><Icone n="seta" tam={16} /></span>
+          </Card>
+          <div className="card mt-3 px-3 divide-y divide-line">
+            {PARTES.map((x) => (
+              <button key={x.id} onClick={() => abrir(x.id)} className="w-full flex items-center gap-3 py-3 text-left min-h-[60px]">
+                <span className="ic-quadro w-10 h-10" style={{ ["--cor" as string]: "var(--meu)" }}><Icone n={x.icone} /></span>
+                <span className="flex-1 min-w-0">
+                  <span className="block font-medium">{x.titulo}</span>
+                  <span className="block text-[12px] text-ink3">{x.sub}</span>
+                </span>
+                <span className="text-ink3"><Icone n="seta" tam={16} /></span>
+              </button>
+            ))}
+          </div>
+          <Button className="w-full mt-4 flex items-center justify-center gap-2" onClick={() => (trava ? onBloquear() : abrir("seguranca"))}>
+            <Icone n="cadeado" tam={18} />{trava ? "Bloquear app" : "Criar um PIN para bloquear"}
+          </Button>
+        </>
+      )}
 
       {aba === "importar" && <>
       <Section>Extrato da conta</Section>
@@ -120,7 +165,7 @@ export default function Mais({ goReview, goCdb }: { goReview: () => void; goCdb:
           {changesSinceBackup() > 0 ? `${changesSinceBackup()} alteração(ões) feita(s) depois do último backup. ` : "Nada novo desde o último backup. "}
           O arquivo leva tudo: transações, categorias, metas, treino, parcelas, CDB, contas e ajustes. Só a chave do Gemini fica de fora, de propósito. Atualizar o app nunca apaga nem pede para refazer nada; só reinstalar o ícone apaga.
         </p>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 text-[14px] [&>button]:!px-2">
           <Button tone="primary" onClick={async () => (await saveBackup()) && toast("Backup salvo")}>Salvar backup</Button>
           <FilePick accept="application/json,.json" label="Restaurar" onFile={async (f) => {
             try {
@@ -146,15 +191,19 @@ export default function Mais({ goReview, goCdb }: { goReview: () => void; goCdb:
 
       <Section>Estados anteriores</Section>
       <Anteriores />
+      </>}
 
-      <Section>Segurança</Section>
-      <Security />
+      {aba === "seguranca" && <div className="mt-3"><Security /></div>}
 
-      <Section>Aparência</Section>
+      {aba === "aparencia" && <>
+      <Section>Tema</Section>
       <Theme />
+      <Section>Animações</Section>
+      <Animacoes />
+      </>}
 
-      <Section>Versão</Section>
-      <Card>
+      {aba === "sobre" && <>
+      <Card className="mt-3">
         <div className="flex items-center justify-between gap-3">
           <span>
             <span className="block">Versão {process.env.NEXT_PUBLIC_VERSION} · de {process.env.NEXT_PUBLIC_BUILD}</span>
@@ -184,7 +233,7 @@ export default function Mais({ goReview, goCdb }: { goReview: () => void; goCdb:
 
       <Section>O que o app aprendeu</Section>
       <Card onClick={() => setRules(true)} className="flex justify-between items-center">
-        <span>{d.rules.length} regras de classificação</span>
+        <span>{d.rules.length === 1 ? "1 regra de classificação" : `${d.rules.length} regras de classificação`}</span>
         <span className="text-ink3 text-xl" aria-hidden>›</span>
       </Card>
 
@@ -203,10 +252,10 @@ export default function Mais({ goReview, goCdb }: { goReview: () => void; goCdb:
             <button key={r.pattern + r.sign} className="w-full flex items-center gap-3 py-2.5 text-left"
               onClick={() => confirm(`Esquecer a regra “${r.pattern}”?`) && update((dd) => deleteRule(dd, r))}>
               <span className="flex-1 min-w-0">
-                <span className="block truncate">{r.pattern}</span>
+                <span className="line-clamp-2 leading-snug break-words">{r.pattern}</span>
                 <span className="block text-[13px] text-ink3">{r.sign > 0 ? "entrada" : r.sign < 0 ? "saída" : "entrada ou saída"}</span>
               </span>
-              <span className="text-[13px] text-ink2 shrink-0">{catIcon(r.category, d.config.customCats)} {catName(r.category, d.config.customCats)}</span>
+              <span className="text-[13px] text-ink2 shrink-0">{catName(r.category, d.config.customCats)}</span>
             </button>
           ))}
         </div>
@@ -369,10 +418,9 @@ function Settings({ cfg, goCdb }: { cfg: Config; goCdb: () => void }) {
         <Row label="O que te devem conta no meu dinheiro" value={p.countReceivables ? "sim" : "não"} onClick={() => setP({ countReceivables: !p.countReceivables })} />
         <Row label="Fatura do cartão em aberto desconta do meu dinheiro" sub={p.countInvoices ? "ligado: a fatura importada e não paga sai do disponível" : "desligado: a fatura não mexe em nada (o pagamento aparece no extrato)"} value={p.countInvoices ? "sim" : "não"} onClick={() => setP({ countInvoices: !p.countInvoices })} />
         <Row label="Atualizar cotações ao abrir Cripto" sub="consulta a Coinbase e envia só o símbolo da moeda (SOL, BTC…)" value={p.autoCotacao ? "sim" : "não"} onClick={() => setP({ autoCotacao: !p.autoCotacao })} />
+        <Row label="Logos das lojas" sub="busca na internet o ícone do site da marca; só o endereço do site sai do aparelho" value={p.logos === false ? "não" : "sim"} onClick={() => setP({ logos: p.logos === false })} />
         <Row label="Cripto conta no meu dinheiro" value={p.countCripto ? "sim" : "não"} onClick={() => setP({ countCripto: !p.countCripto })} />
         <Row label="Cores do dinheiro" sub="a sua, a de quem te deve e a do seu pai" value="escolher" onClick={() => setCoresAbertas(true)} />
-        <Row label="Animação de abertura (planeta e órbita)" value={p.splash ? "sim" : "não"} onClick={() => { setP({ splash: !p.splash }); try { localStorage.setItem(CHAVE_ABERTURA, !p.splash ? "1" : "0"); } catch { /* ok */ } }} />
-        <Row label="Animações e gráficos 3D" value={p.anim ? "sim" : "não"} onClick={() => setP({ anim: !p.anim })} />
         <Row label="Data de nascimento" value={p.birth ? new Date(p.birth + "T12:00:00").toLocaleDateString("pt-BR") : "informar"} onClick={() => setForm({
           title: "Data de nascimento", fields: [{ key: "v", label: "Para as metas “até os X anos”", kind: "date", value: p.birth }],
           onSave: (v) => v.v && setP({ birth: String(v.v) }),
@@ -455,8 +503,8 @@ function Settings({ cfg, goCdb }: { cfg: Config; goCdb: () => void }) {
 function Group({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
     <div className="mb-5">
-      <div className="text-[13px] text-ink3 px-4 mb-1.5">{title}</div>
-      <div className="bg-card rounded-2xl pl-4 divide-y divide-line">{children}</div>
+      {title && <div className="text-[13px] text-ink3 px-4 mb-1.5">{title}</div>}
+      <div className="card pl-4 divide-y divide-line">{children}</div>
       {note && <div className="text-[13px] text-ink3 px-4 mt-1.5">{note}</div>}
     </div>
   );
@@ -467,10 +515,10 @@ function Row({ label, sub, value, onClick }: { label: string; sub?: string; valu
   return (
     <Tag onClick={onClick} className="w-full flex items-center gap-3 py-3 pr-4 text-left min-h-[48px]">
       <span className="flex-1 min-w-0">
-        <span className="block truncate">{label}</span>
+        <span className="block leading-snug">{label}</span>
         {sub && <span className="block text-[13px] text-ink3">{sub}</span>}
       </span>
-      <span className="text-ink2">{value}</span>
+      <span className="text-ink2 text-right max-w-[45%] break-words">{value}</span>
       {onClick && <span className="text-ink3 text-xl leading-none" aria-hidden>›</span>}
     </Tag>
   );
@@ -562,7 +610,7 @@ function InvoiceImport({ goReview }: { goReview: () => void }) {
 Parou em: ${etapaPdf || "início"}.
 Detalhe: ${(e as Error)?.name}: ${(e as Error)?.message ?? ""}
 
-Se repetir, use “Colar texto do extrato”.`);
+Se repetir, confira se é o PDF da fatura do C6 e se a senha está certa.`);
     } finally {
       setBusy(false);
     }
@@ -609,7 +657,7 @@ Se repetir, use “Colar texto do extrato”.`);
                       {inv.paidManual ? "reabrir" : "paga"}
                     </button>
                   )}
-                  <button aria-label="Apagar fatura" className="text-ink3 px-1" onClick={() => confirm("Tirar essa fatura da dívida do cartão? As compras continuam no extrato.") && update((dd) => deleteInvoice(dd, inv.id))}>×</button>
+                  <button aria-label="Apagar fatura" className="toque text-ink3" onClick={() => confirm("Tirar essa fatura da dívida do cartão? As compras continuam no extrato.") && update((dd) => deleteInvoice(dd, inv.id))}>×</button>
                 </div>
               );
             })}
@@ -648,7 +696,7 @@ Se repetir, use “Colar texto do extrato”.`);
               {parsed.purchases.map((p, i) => (
                 <div key={i} className={`flex items-center gap-3 py-2.5 ${i ? "border-t border-line" : ""} ${drop.includes(i) ? "opacity-40" : ""}`}>
                   <span className="flex-1 min-w-0">
-                    <span className="block truncate text-[15px]">{prettyName(p.description)}</span>
+                    <span className="line-clamp-2 leading-snug break-words text-[15px]">{prettyName(p.description)}</span>
                     <span className="block text-[13px] text-ink3">
                       {new Date(p.date + "T12:00:00").toLocaleDateString("pt-BR")}
                       {p.installment ? ` · parcela ${p.installment}` : ""}
@@ -680,14 +728,17 @@ function Security() {
   const d = useData();
   const { lock } = d.config;
   const [pinSheet, setPinSheet] = useState(false);
+  const [ligarDepois, setLigarDepois] = useState(false);
   const [p1, setP1] = useState("");
   const [p2, setP2] = useState("");
 
   async function ligarFaceId() {
     try {
       const credId = await registerFaceId();
-      update((dd) => setLock(dd, { credId, on: true }));
-      toast("Face ID ligado");
+      const temPin = !!getData().config.lock.pinHash;
+      update((dd) => setLock(dd, { credId, ...(temPin ? { on: true } : {}) }));
+      if (temPin) toast("Face ID ligado");
+      else { setLigarDepois(true); setPinSheet(true); toast("Face ID cadastrado. Agora crie o PIN de reserva"); }
     } catch {
       alert("Não consegui cadastrar o Face ID neste aparelho. O PIN continua valendo.");
     }
@@ -701,8 +752,12 @@ function Security() {
             <span className="block">Pedir senha ao abrir</span>
             <span className="block text-[13px] text-ink3">Face ID quando ligado, PIN sempre como reserva</span>
           </span>
-          <input type="checkbox" checked={lock.on} className="!w-6 !h-6 shrink-0 accent-[var(--meu)]"
-            onChange={(e) => update((dd) => setLock(dd, { on: e.target.checked }))} />
+          <input type="checkbox" checked={lock.on && !!(lock.pinHash || lock.credId)} className="!w-6 !h-6 shrink-0 accent-[var(--meu)]"
+            onChange={(e) => {
+              // sem PIN não dá para ligar: cria o PIN primeiro (ele é a reserva do Face ID)
+              if (e.target.checked && !lock.pinHash) { setLigarDepois(true); setPinSheet(true); return; }
+              update((dd) => setLock(dd, { on: e.target.checked }));
+            }} />
         </label>
         <button onClick={ligarFaceId} disabled={!faceIdSupported()}
           className="w-full flex items-center gap-3 py-3 text-left border-t border-line disabled:opacity-40">
@@ -715,12 +770,12 @@ function Security() {
           <span className="text-ink3 text-xl" aria-hidden>›</span>
         </button>
         <button onClick={() => setPinSheet(true)} className="w-full flex items-center gap-3 py-3 text-left border-t border-line">
-          <span className="flex-1">Trocar PIN</span>
+          <span className="flex-1">{lock.pinHash ? "Trocar PIN" : "Criar PIN"}</span>
           <span className="text-ink3 text-xl" aria-hidden>›</span>
         </button>
       </div>
 
-      <Sheet open={pinSheet} onClose={() => setPinSheet(false)} title="Trocar PIN">
+      <Sheet open={pinSheet} onClose={() => { setPinSheet(false); setLigarDepois(false); }} title={lock.pinHash ? "Trocar PIN" : "Criar PIN"}>
         <input type="password" inputMode="numeric" autoFocus placeholder="Novo PIN (4 a 8 números)" value={p1}
           onChange={(e) => setP1(e.target.value.replace(/\D/g, "").slice(0, 8))} className="num mb-3" />
         <input type="password" inputMode="numeric" placeholder="Repita o PIN" value={p2}
@@ -728,9 +783,9 @@ function Security() {
         <Button tone="primary" className="w-full" disabled={p1.length < 4 || p1 !== p2}
           onClick={async () => {
             const pinHash = await hashPin(p1);
-            update((dd) => setLock(dd, { pinHash }));
-            setP1(""); setP2(""); setPinSheet(false);
-            toast("PIN trocado");
+            update((dd) => setLock(dd, { pinHash, ...(ligarDepois ? { on: true } : {}) }));
+            setP1(""); setP2(""); setPinSheet(false); setLigarDepois(false);
+            toast(ligarDepois ? "PIN criado e trava ligada" : "PIN salvo");
           }}>
           Salvar PIN
         </Button>
@@ -750,7 +805,7 @@ function Categories() {
       <p className="text-ink2 mb-3 text-[15px]">
         Toque em “Nova categoria” para criar a sua. As de fábrica não podem ser apagadas.
       </p>
-      <Button tone="primary" className="w-full mb-4" onClick={() => setEdit({ name: "", icon: "🏷️", prefix: "var_" })}>
+      <Button tone="primary" className="w-full mb-4" onClick={() => setEdit({ name: "", icon: "", prefix: "var_" })}>
         + Nova categoria
       </Button>
 
@@ -763,7 +818,7 @@ function Categories() {
               return (
                 <button key={k} disabled={!mine} onClick={() => mine && setEdit({ key: k, name: mine.name, icon: mine.icon, prefix: "" })}
                   className={`w-full flex items-center gap-3 py-2.5 text-left ${i ? "border-t border-line" : ""}`}>
-                  <span className="text-xl" aria-hidden>{catIcon(k, customs)}</span>
+                  <IconeCategoria cat={k} tam={30} />
                   <span className="flex-1">{catName(k, customs)}</span>
                   <span className="text-[13px] text-ink3">{mine ? "sua ›" : ""}</span>
                 </button>
@@ -780,7 +835,7 @@ function Categories() {
             <input autoFocus value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="Ex.: Uber do trabalho" />
           </label>
           <label className="block mb-3">
-            <span className="block text-[13px] text-ink3 px-1 mb-1">Emoji</span>
+            <span className="block text-[13px] text-ink3 px-1 mb-1">Emoji (opcional: sem ele vai um ícone)</span>
             <input value={edit.icon} onChange={(e) => setEdit({ ...edit, icon: e.target.value.slice(0, 3) })} className="!w-24 text-[22px]" />
           </label>
           {!edit.key && (
@@ -793,8 +848,8 @@ function Categories() {
           <Button tone="primary" className="w-full" disabled={!edit.name.trim()}
             onClick={() => {
               update((dd) => edit.key
-                ? editCategory(dd, edit.key, edit.name.trim(), edit.icon || "🏷️")
-                : addCategory(dd, edit.prefix, edit.name.trim(), edit.icon || "🏷️"));
+                ? editCategory(dd, edit.key, edit.name.trim(), edit.icon)
+                : addCategory(dd, edit.prefix, edit.name.trim(), edit.icon));
               toast("Categoria salva");
               setEdit(null);
             }}>
@@ -824,6 +879,18 @@ function Theme() {
       if (v === "system") { localStorage.removeItem("theme"); delete document.documentElement.dataset.theme; }
       else { localStorage.setItem("theme", v); document.documentElement.dataset.theme = v; }
     }} options={[{ value: "system", label: "Automático" }, { value: "light", label: "Claro" }, { value: "dark", label: "Escuro" }]} />
+  );
+}
+
+function Animacoes() {
+  const d = useData();
+  const p = d.config.prefs;
+  const setP = (patch: Partial<typeof p>) => update((dd) => ({ ...dd, config: { ...dd.config, prefs: { ...dd.config.prefs, ...patch } } }));
+  return (
+    <Group title="">
+      <Row label="Animação de abertura (planeta e órbita)" value={p.splash ? "sim" : "não"} onClick={() => { setP({ splash: !p.splash }); try { localStorage.setItem(CHAVE_ABERTURA, !p.splash ? "1" : "0"); } catch { /* ok */ } }} />
+      <Row label="Animações e gráficos 3D" value={p.anim ? "sim" : "não"} onClick={() => setP({ anim: !p.anim })} />
+    </Group>
   );
 }
 

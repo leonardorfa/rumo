@@ -5,8 +5,7 @@ import { aiConfig, lerStrava, saveAiConfig } from "@/lib/ai";
 import {
   ateOnde, avisosCorrida, comprimento, conferirStrava, corridasOf, corridaValida, deleteCorrida, deletePercurso, destinosOf, fmtKm, fmtPace, fmtTempo,
   gerarPlano, juntaTempo, kmDaSessao, MEIA_KM, metaDoDia, ritmosPara, type Ritmos, type Sessao, pace, parciais, percursosOf, previsao, separaTempo, planoDe, pontoNoKm, proximaSessao, provaPadrao, resumoCorridas, saveCorrida, savePercurso, setPlano, trecho,
-  type LatLon, type LeituraStrava,
-} from "@/lib/corrida";
+  type LatLon, type LeituraStrava, larguraBarra } from "@/lib/corrida";
 import { localDay } from "@/lib/format";
 import { WEEKDAYS } from "@/lib/life";
 import type { Percurso } from "@/lib/percursos";
@@ -59,7 +58,7 @@ export default function CorridaAba() {
         </Card>
       )}
 
-      <div className="grid grid-cols-2 gap-2 mt-3">
+      <div className="grid grid-cols-2 gap-2 mt-3 text-[14px] [&>button]:!px-2">
         <Button tone="primary" onClick={() => setStrava(true)}>Print do Strava</Button>
         <Button onClick={() => setForm({})}>Anotar na mão</Button>
       </div>
@@ -110,7 +109,7 @@ export default function CorridaAba() {
                   <span className="flex-1 min-w-0">
                     <span className="block">{diaCurto(c.date)} · <b>{fmtKm(c.km)}</b></span>
                     <span className="block text-[12px] text-ink2">{fmtTempo(c.seg)} · {fmtPace(pace(c))}{c.fc ? ` · ${c.fc} bpm` : ""}{c.kcal ? ` · ${c.kcal} kcal` : ""}</span>
-                    {perc && <span className="block text-[12px] text-ink3 truncate">{perc.nome}</span>}
+                    {perc && <span className="block text-[12px] text-ink3 line-clamp-2 leading-snug break-words">{perc.nome}</span>}
                   </span>
                   <span className="text-ink3 text-xl" aria-hidden>›</span>
                 </button>
@@ -188,7 +187,7 @@ function PlanoCompleto({ semanas, aviso, onMudar }: { semanas: ReturnType<typeof
             </Expandir>
           );
         })}
-        <div className="flex justify-between gap-2 mt-3">
+        <div className="flex flex-wrap justify-between gap-x-3 mt-3">
           <button className="text-link text-[14px] font-semibold" onClick={() => setTudo(!tudo)}>{tudo ? "Mostrar menos" : `Ver as ${semanas.length} semanas`}</button>
           <button className="text-link text-[14px] font-semibold" onClick={onMudar}>Mudar prova ou dias</button>
         </div>
@@ -306,8 +305,8 @@ function Destinos() {
         <Sheet open onClose={() => setAberto(false)} title="Meus destinos">
           {meus.map((x) => (
             <div key={x.nome} className="flex items-center gap-3 py-2 border-b border-line">
-              <span className="flex-1 min-w-0 truncate">{x.nome}</span><span className="text-ink3 text-[13px]">{fmtKm(x.km)}</span>
-              <button className="text-ink3 px-1" aria-label={`Apagar ${x.nome}`} onClick={() => act("Apagado", (dd) => setPlano(dd, { destinos: meus.filter((y) => y.nome !== x.nome) }))}>×</button>
+              <span className="flex-1 min-w-0 line-clamp-2 leading-snug break-words">{x.nome}</span><span className="text-ink3 text-[13px]">{fmtKm(x.km)}</span>
+              <button className="toque text-ink3 px-1" aria-label={`Apagar ${x.nome}`} onClick={() => act("Apagado", (dd) => setPlano(dd, { destinos: meus.filter((y) => y.nome !== x.nome) }))}>×</button>
             </div>
           ))}
           <label className="block my-2"><span className="block text-[13px] text-ink3 px-1 mb-1">Lugar (com o artigo)</span>
@@ -564,20 +563,20 @@ function DetalheSheet({ c, onClose, onEditar }: { c: Corrida; onClose: () => voi
       <div className="card px-3 mb-3">
         {ps.map((x) => (
           <button key={x.n} onClick={() => setSel(sel === x.n ? null : x.n)} aria-pressed={sel === x.n}
-            className={`w-full grid grid-cols-[64px_1fr_auto] items-center gap-2 py-2 border-t border-line first:border-t-0 text-left ${sel === x.n ? "bg-fill rounded-lg" : ""}`}>
+            className={`w-full grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-2 py-2 border-t border-line first:border-t-0 text-left ${sel === x.n ? "bg-fill rounded-lg" : ""}`}>
             <span className="text-[14px] font-semibold">{x.km < 1 ? `+${num(x.km, 2)}` : `Km ${x.n}`}</span>
             <span>
-              <span className="block h-2 rounded-full" style={{ width: `${Math.max(12, (rapido.pace / x.pace) * 100)}%`, background: cor(x.pace) }} />
+              <span className="block h-2 rounded-full" style={{ width: `${larguraBarra(rapido.pace, x.pace)}%`, background: cor(x.pace) }} />
               <span className="block text-[11px] text-ink3">{fmtTempo(x.seg)} no trecho · {fmtTempo(x.acum)} acumulado{c.elevKm?.[x.n - 1] ? ` · ${c.elevKm[x.n - 1] > 0 ? "+" : ""}${c.elevKm[x.n - 1]} m` : ""}</span>
             </span>
             <span className="text-right">
               <span className="block num text-[14px] font-semibold">{x.estimado ? "≈ " : ""}{fmtTempo(x.pace)}</span>
               <span className="block text-[11px] text-ink3">{Math.abs(x.pace - media) < 1 ? "na média" : `${x.pace < media ? "−" : "+"}${Math.round(Math.abs(x.pace - media))} s`}</span>
-              {meta?.[x.n - 1] && !x.estimado && (() => {
-                const dif = Math.round(x.pace - meta[x.n - 1].pace);
-                return <span className={`block text-[11px] font-semibold ${Math.abs(dif) <= 15 ? "text-ok" : "text-alert"}`}>meta {fmtTempo(meta[x.n - 1].pace)}{Math.abs(dif) <= 15 ? " · dentro" : dif < 0 ? " · rápido demais" : " · mais lento"}</span>;
-              })()}
             </span>
+            {meta?.[x.n - 1] && !x.estimado && (() => {
+              const dif = Math.round(x.pace - meta[x.n - 1].pace);
+              return <span className={`col-start-2 col-span-2 -mt-1 text-[11px] font-semibold ${Math.abs(dif) <= 15 ? "text-ok" : "text-alert"}`}>meta {fmtTempo(meta[x.n - 1].pace)}{Math.abs(dif) <= 15 ? " · dentro" : dif < 0 ? " · rápido demais" : " · mais lento"}</span>;
+            })()}
           </button>
         ))}
       </div>
@@ -620,7 +619,7 @@ function Percursos() {
       <div className="card px-4">
         {lista.map((x, i) => (
           <button key={x.id} onClick={() => setVer(x.id)} className={`w-full flex items-center gap-3 py-3 text-left ${i ? "border-t border-line" : ""}`}>
-            <span className="flex-1 min-w-0"><span className="block truncate">{x.nome}</span><span className="block text-[12px] text-ink3">{x.regiao} · {num(comprimento(x.pts))} km{x.volta ? " a volta" : " só a ida"}</span></span>
+            <span className="flex-1 min-w-0"><span className="line-clamp-2 leading-snug break-words">{x.nome}</span><span className="block text-[12px] text-ink3">{x.regiao} · {num(comprimento(x.pts))} km{x.volta ? " a volta" : " só a ida"}</span></span>
             <span className="text-ink3 text-xl" aria-hidden>›</span>
           </button>
         ))}

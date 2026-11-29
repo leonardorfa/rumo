@@ -1,5 +1,5 @@
 import { typeOf } from "./categories";
-import { daysInMonth } from "./format";
+import { daysInMonth, shiftMonth } from "./format";
 import { envelopeBudgets, monthKey } from "./store";
 import type { Data, Tx } from "./types";
 
@@ -80,4 +80,40 @@ export function fluxoDoMes(txs: Tx[], month: string, uptoToday: boolean) {
   let e = 0, s = 0;
   const dias = Array.from({ length: ultimo }, (_, i) => { e += ent[i + 1]; s += sai[i + 1]; return { day: i + 1, entradas: Math.round(e), saidas: Math.round(s) }; });
   return { dias, entradas: e, saidas: s, sobra: e - s };
+}
+
+export type Periodo = "mes" | "tres" | "ano";
+const somaSaidas = (txs: Tx[]) => -txs.reduce((s, t) => s + (t.amount < 0 ? t.amount : 0), 0);
+
+/**
+ * O que saiu num período que termina em `month` (o mês, os últimos 3 ou o ano até ali) e o mesmo
+ * intervalo anterior, para comparar. Com o mês em andamento, o anterior vai só até o mesmo dia.
+ */
+export function resumoPeriodo(txs: Tx[], month: string, periodo: Periodo, hoje = new Date()) {
+  const n = periodo === "mes" ? 1 : periodo === "tres" ? 3 : Number(month.slice(5));
+  const volta = periodo === "ano" ? 12 : n;
+  const meses = Array.from({ length: n }, (_, i) => shiftMonth(month, i - n + 1));
+  const agora = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+  const dia = month === agora ? hoje.getDate() : 31;
+  const doPeriodo = txs.filter((t) => meses.includes(t.date.slice(0, 7)));
+  const antes = meses.map((m) => shiftMonth(m, -volta));
+  const anterior = somaSaidas(txs.filter((t) => antes.includes(t.date.slice(0, 7)) && (t.date.slice(0, 7) !== antes[n - 1] || Number(t.date.slice(8, 10)) <= dia)));
+  const saidas = somaSaidas(doPeriodo);
+  // acumulado dia a dia (para o gráfico do mês)
+  const acumulado = (m: string, ate: number) => {
+    let s = 0;
+    return Array.from({ length: 31 }, (_, i) => {
+      if (i + 1 > ate || i + 1 > daysInMonth(m)) return null;
+      s += somaSaidas(txs.filter((t) => t.date === `${m}-${String(i + 1).padStart(2, "0")}`));
+      return Math.round(s * 100) / 100;
+    });
+  };
+  const atualDia = periodo === "mes" ? acumulado(month, dia) : [];
+  const antDia = periodo === "mes" ? acumulado(shiftMonth(month, -1), 31) : [];
+  return {
+    meses, txs: doPeriodo, saidas, anterior,
+    variacao: anterior > 0 ? Math.round(((saidas - anterior) / anterior) * 100) : null,
+    porMes: meses.map((m) => ({ mes: m, value: Math.round(somaSaidas(doPeriodo.filter((t) => t.date.startsWith(m)))) })),
+    porDia: atualDia.map((v, i) => ({ day: i + 1, atual: v, anterior: antDia[i] })),
+  };
 }

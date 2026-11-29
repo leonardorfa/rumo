@@ -375,3 +375,6 @@ export function conferirStrava(bruto: unknown, hoje = localDay()): LeituraStrava
   }
   return out;
 }
+
+/** Largura (%) da barra de um km: o mais rápido enche; um trecho final ainda mais rápido não passa da borda. */
+export const larguraBarra = (maisRapido: number, pace: number) => Math.min(100, Math.max(12, (maisRapido / pace) * 100));
