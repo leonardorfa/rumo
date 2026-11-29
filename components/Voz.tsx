@@ -34,7 +34,7 @@ export function AcoesFab({ onNovo }: { onNovo: () => void }) {
             className="fixed right-4 z-40 h-14 pl-4 pr-1.5 rounded-full bg-card text-ink shadow-lg flex items-center gap-3 font-semibold"
             style={{ bottom: item(3) }}>
             Perguntar
-            <span className="w-11 h-11 rounded-full bg-[var(--s4)] text-white grid place-items-center text-xl" aria-hidden>✨</span>
+            <span className="w-11 h-11 rounded-full bg-[var(--s4)] text-white grid place-items-center text-xl" aria-hidden>IA</span>
           </button>
           <button onClick={() => { setAberto(false); setVoz(true); }}
             className="fixed right-4 z-40 h-14 pl-4 pr-1.5 rounded-full bg-card text-ink shadow-lg flex items-center gap-3 font-semibold"
@@ -82,7 +82,7 @@ export function VozSheet({ onClose }: { onClose: () => void }) {
 
   function escutar() {
     if (!falarDisponivel()) {
-      setAviso("Toque no 🎤 do teclado e fale.");
+      setAviso("Toque no microfone do teclado e fale.");
       campo.current?.focus();
       return;
     }
@@ -94,14 +94,14 @@ export function VozSheet({ onClose }: { onClose: () => void }) {
         (erro) => {
           setOuvindo(false);
           if (erro && erro !== "no-speech" && erro !== "aborted") {
-            setAviso("O microfone não abriu aqui. Toque no 🎤 do teclado e fale.");
+            setAviso("O microfone não abriu aqui. Toque no microfone do teclado e fale.");
             campo.current?.focus();
           }
         }
       );
     } catch {
       setOuvindo(false);
-      setAviso("Toque no 🎤 do teclado e fale.");
+      setAviso("Toque no microfone do teclado e fale.");
       campo.current?.focus();
     }
   }

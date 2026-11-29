@@ -298,6 +298,17 @@ export function Toaster() {
   );
 }
 
+/** Selo redondo com a inicial do nome, na cor do assunto (o app não usa emoji). */
+export function Selo({ nome, tam = 36 }: { nome: string; tam?: number }) {
+  const cor = `var(--s${([...nome].reduce((a, c) => a + c.charCodeAt(0), 0) % 6) + 1})`;
+  return (
+    <span aria-hidden className="shrink-0 rounded-full grid place-items-center font-bold"
+      style={{ width: tam, height: tam, fontSize: tam * 0.45, color: cor, background: `color-mix(in srgb, ${cor} 18%, transparent)` }}>
+      {(nome.trim()[0] ?? "?").toUpperCase()}
+    </span>
+  );
+}
+
 /** Botão que abre o seletor de arquivos do iPhone. */
 export function FilePick({ accept, label, onFile, onFiles, tone = "fill", className = "" }: {
   accept: string; label: string; onFile?: (f: File) => void; onFiles?: (f: File[]) => void; tone?: "fill" | "primary"; className?: string;

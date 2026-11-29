@@ -4,7 +4,7 @@ import { useState } from "react";
 import { brl, localDay } from "@/lib/format";
 import { addReceivable, deleteReceivable, payReceivable, receivableLeft, receivablesOpen, useData } from "@/lib/store";
 import type { Receivable } from "@/lib/types";
-import { act, Button, Card, Expandir, Money, Sheet } from "./ui";
+import { Selo, act, Button, Card, Expandir, Money, Sheet } from "./ui";
 
 const parse = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
 const dataBR = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("pt-BR");
@@ -19,7 +19,7 @@ export function ReceberCard() {
   return (
     <>
       <Card className="mt-3 flex items-center gap-3" onClick={() => setOpen(true)}>
-        <span className="w-10 h-10 rounded-full bg-fill grid place-items-center text-lg" aria-hidden>🫴</span>
+        <Selo nome="Te devem" tam={40} />
         <span className="flex-1">
           <span className="block font-semibold">Te devem <Money v={total} /></span>
           <span className="block text-[13px] text-ink3">{pessoas} pessoa{pessoas === 1 ? "" : "s"} · toque para ver ou marcar pago</span>

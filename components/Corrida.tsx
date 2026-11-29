@@ -193,7 +193,12 @@ function AteOnde({ titulo, km }: { titulo: string; km: number }) {
         <span className="text-[13px] text-ink2">{titulo}</span>
         <span className="num text-[24px] font-bold">{fmtKm(km)}</span>
       </div>
-      <div className="text-center text-[44px] leading-none my-2" aria-hidden>🏃 ➜ 📍</div>
+      <svg viewBox="0 0 240 40" className="w-full max-w-[260px] mx-auto my-2" aria-hidden>
+        <circle cx="14" cy="20" r="7" fill="var(--ok)" />
+        <path d="M28 20 C 70 -2, 110 42, 150 20 S 195 8, 212 20" fill="none" stroke="var(--s1)" strokeWidth="3" strokeDasharray="6 6" strokeLinecap="round" />
+        <circle cx="226" cy="20" r="9" fill="none" stroke="var(--s1)" strokeWidth="3" />
+        <circle cx="226" cy="20" r="3" fill="var(--s1)" />
+      </svg>
       <div className="text-center text-[15px]">
         {e.chegou ? <>É como ir da Rodoviária do Plano até <b>{e.chegou.nome}</b>.</> : "Ainda não chega no primeiro destino."}
       </div>

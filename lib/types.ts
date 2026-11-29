@@ -129,7 +129,7 @@ export interface Goal {
 }
 
 /** Uma coisa para comparar com o peso levantado. */
-export interface Coisa { nome: string; plural: string; emoji: string; kg: number }
+export interface Coisa { nome: string; plural: string; kg: number }
 export interface Agua {
   metaMl: number; // por dia
   horarios: string[]; // "12:00": a meta do dia é dividida igual entre eles (lembretes)

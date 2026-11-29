@@ -52,7 +52,7 @@ export default function CalendarioTreino({ onClose, onEditar }: { onClose: () =>
                 estado === "feito" ? "bg-ok text-[#031a14]" : estado === "perdido" ? "border-2 border-alert text-alert" : estado === "falta" ? "border-2 border-meu text-meu" : "bg-fill text-ink2"
               } ${sel ? "ring-2 ring-offset-2 ring-[var(--ink)]" : ""} ${x.hoje ? "underline underline-offset-4" : ""}`}>
               {iso.slice(8).replace(/^0/, "")}
-              {x.corridas.length > 0 && <span className="absolute -top-1 -right-0.5 text-[12px]" aria-label="correu">🏃</span>}
+              {x.corridas.length > 0 && <span className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-[var(--pai)] ring-2 ring-[var(--sheet)]" aria-label="correu" />}
               {x.aguaMl > 0 && <span className="absolute bottom-0.5 w-1 h-1 rounded-full bg-[var(--s1)]" aria-hidden />}
             </button>
           );
@@ -63,7 +63,7 @@ export default function CalendarioTreino({ onClose, onEditar }: { onClose: () =>
         <span><b className="text-meu">○</b> previsto</span>
         <span><b className="text-alert">○</b> perdeu</span>
         <span><b className="text-[var(--s1)]">•</b> bebeu água</span>
-        <span>🏃 correu</span>
+        <span><b className="text-[var(--pai)]">●</b> correu</span>
       </div>
 
       <Card>
@@ -75,7 +75,7 @@ export default function CalendarioTreino({ onClose, onEditar }: { onClose: () =>
         </div>
 
         {r.corridas.map((c) => (
-          <div key={c.id} className="mt-3 text-[14px]"><span className="text-ink2">🏃 Corrida</span> <b>{fmtKm(c.km)}</b> em {fmtTempo(c.seg)} · {fmtPace(pace(c))}</div>
+          <div key={c.id} className="mt-3 text-[14px]"><span className="text-ink2">Corrida</span> <b>{fmtKm(c.km)}</b> em {fmtTempo(c.seg)} · {fmtPace(pace(c))}</div>
         ))}
 
         <div className="mt-4">

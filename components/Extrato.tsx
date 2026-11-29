@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { catIcon, catName, isFathers } from "@/lib/categories";
+import { catName, isFathers } from "@/lib/categories";
 import { normalize } from "@/lib/classifier";
 import { brl, monthName } from "@/lib/format";
 import { ofMonth } from "@/lib/stats";
@@ -54,7 +54,7 @@ export default function Extrato({ month, setMonth, filter, setFilter }: {
         <input type="search" placeholder="Nome ou valor" value={q} onChange={(e) => setQ(e.target.value)} className="flex-1 min-w-0" />
         <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Categoria" className={`!w-[40%] shrink-0 text-[14px] ${cat ? "!text-link font-semibold" : ""}`}>
           <option value="">Categoria</option>
-          {usadas.map((k) => <option key={k} value={k}>{catIcon(k, d.config.customCats)} {catName(k, d.config.customCats)}</option>)}
+          {usadas.map((k) => <option key={k} value={k}>{catName(k, d.config.customCats)}</option>)}
         </select>
       </div>
       {(busca || cat) && filter !== "review" && (

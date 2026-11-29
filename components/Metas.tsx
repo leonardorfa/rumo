@@ -5,13 +5,13 @@ import { brl0, dayLabel, daysInMonth, monthName, shiftMonth } from "@/lib/format
 import { forecast30, netWorthHistory, runway, savingsRate } from "@/lib/insights";
 import { buildMonthlyProjection, computeScenarios, monthsToGoal, type ProjectionInput, type ScenarioResult } from "@/lib/projections";
 import { envelopes, ofMonth, variableSpend } from "@/lib/stats";
-import { catIcon, catName, pickerGroups } from "@/lib/categories";
+import { catName, pickerGroups } from "@/lib/categories";
 import { categoryAverages, deleteEnvelope, envelopeBudgets, envelopesFromHistory, saveEnvelope, setAreaFromNow, monthKey, myMoney, projectionInput, resetEnvelopes, setEnvelopeAmount, update, useData } from "@/lib/store";
 import type { Data, Envelope } from "@/lib/types";
 import { ForecastChart, ProjectionChart } from "./charts";
 import Vida from "./Vida";
 import { Partes } from "./Partes";
-import { act, Button, Card, Expandir, Money, MonthSwitcher, Progress, Section, Segmented, Sheet, Title, toast } from "./ui";
+import { Selo, act, Button, Card, Expandir, Money, MonthSwitcher, Progress, Section, Segmented, Sheet, Title, toast } from "./ui";
 
 export default function Metas() {
   const d = useData();
@@ -107,7 +107,7 @@ export default function Metas() {
         </div>
         <div className="mt-3"><ProjectionChart data={chart} goal={goal} /></div>
         <div className={`flex items-center gap-2 mt-2 text-[15px] ${s.hitsGoal ? "text-ok" : "text-alert"}`}>
-          <span aria-hidden>{s.hitsGoal ? "✓" : "⚠︎"}</span>
+          <span aria-hidden>{s.hitsGoal ? "✓" : "!"}</span>
           <span>{s.hitsGoal ? "Bate a meta" : "Não bate a meta"}: fecha {deadline} com <Money v={s.finalBalance} /></span>
         </div>
         <Expandir className="mt-3 text-[15px]" titulo="Ver mês a mês">
@@ -166,7 +166,7 @@ export default function Metas() {
           <Money v={base} />
         </div>
         <div className={`mt-2 text-[15px] font-medium ${sim.fim >= goal ? "text-ok" : "text-alert"}`}>
-          {sim.fim >= goal ? "✓ " : "⚠︎ "}Com esse plano você fecha {deadline} com <Money v={sim.fim} />
+          {sim.fim >= goal ? "✓ " : "! "}Com esse plano você fecha {deadline} com <Money v={sim.fim} />
         </div>
         <div className="text-[13px] text-ink2">
           {sim.fim >= goal
@@ -248,7 +248,7 @@ export default function Metas() {
         <ForecastChart data={f30.points} />
         <div className={`text-[14px] mt-1 ${f30.menor.value < 0 ? "text-alert font-semibold" : "text-ink2"}`}>
           {f30.menor.value < 0
-            ? <>⚠︎ Fica negativo em {dayLabel(f30.menor.date).toLowerCase()} (<Money v={f30.menor.value} />)</>
+            ? <>Fica negativo em {dayLabel(f30.menor.date).toLowerCase()} (<Money v={f30.menor.value} />)</>
             : <>Ponto mais baixo: <Money v={f30.menor.value} /> em {dayLabel(f30.menor.date).toLowerCase()}</>}
         </div>
         {f30.events.length > 0 && (
@@ -369,7 +369,7 @@ function MediaPorCategoria({ d, periodo, setPeriodo }: { d: Data; periodo: strin
             <div className="divide-y divide-line">
               {avg.map(([k, v]) => (
                 <div key={k} className="flex items-center gap-3 py-2">
-                  <span aria-hidden>{catIcon(k, customs)}</span>
+                  <Selo nome={catName(k, customs)} tam={28} />
                   <span className="flex-1 min-w-0 truncate">{catName(k, customs)}</span>
                   <span className="text-[12px] text-ink3 w-10 text-right">{Math.round((v / total) * 100)}%</span>
                   <Money v={v} className="w-24 text-right" />
@@ -452,7 +452,7 @@ function AreaForm({ area, gastos, teto, valor, onClose }: { area: Envelope; gast
       <div className="card px-4 mb-4">
         {gastos.map((c, i) => (
           <label key={c} className={`flex items-center gap-3 py-2.5 ${i ? "border-t border-line" : ""}`}>
-            <span aria-hidden>{catIcon(c, customs)}</span>
+            <Selo nome={catName(c, customs)} tam={28} />
             <span className="flex-1 min-w-0">
               <span className="block truncate">{catName(c, customs)}</span>
               {dono(c) && !cats.includes(c) && <span className="block text-[12px] text-ink3">hoje em “{dono(c)}”</span>}
@@ -484,7 +484,7 @@ function MetaInviavel({ input, ritmo, deadline, curto }: { input: ProjectionInpu
   const quando = meses === null ? null : monthName(monthKey(new Date(input.startYear, input.startMonth - 1 + meses - 1, 1))).toLowerCase();
   return (
     <div className="card p-4 mb-3 border border-alert">
-      <div className="font-semibold text-alert">⚠︎ A meta não cabe até {deadline}</div>
+      <div className="font-semibold text-alert">A meta não cabe até {deadline}</div>
       <p className="text-[14px] text-ink2 mt-1">
         Mesmo sem gastar nada, você chegaria em {deadline} com <Money v={maximo} />, abaixo de <Money v={input.goalAmount} />.
         Por isso o teto aparece zerado.

@@ -16,6 +16,7 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 - Nomes de exercício nunca se juntam sozinhos: juntar exige ação explícita. Renomear dentro de um treino muda só aquele treino por padrão.
 - Série de aquecimento (`aq`) não conta como série válida (semana, recorde, evolução); use `validas()`.
 - Abdômen foi retirado a pedido do usuário. Não recriar.
+- Não usar emoji no aplicativo (pedido do usuário): usar texto, `Selo` ou desenho em SVG.
 - Plano de corrida é sempre por distância (km e metros), nunca por minuto: pedido do usuário.
 - Percurso novo só com caminho mapeado e conferido sobre o satélite; nunca o contorno do terreno.
 - Corrida: contas em `lib/corrida.ts`, traçados em `lib/percursos.ts` (OpenStreetMap; o Guará II é a volta inteira pela Av. Contorno), mapa sem biblioteca em `components/MapaSat.tsx`.

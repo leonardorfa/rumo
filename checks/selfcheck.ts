@@ -1099,7 +1099,7 @@ console.log("abertura e visual ok");
   assert.equal(W.equivalente(c, 1000).falta, 500);
   assert.equal(W.fmtPeso(740), "740 kg");
   assert.equal(W.fmtPeso(3450), "3,45 t");
-  const com = W.salvarCoisa(d0, { nome: "moto", plural: "motos", emoji: "🏍️", kg: 150 });
+  const com = W.salvarCoisa(d0, { nome: "moto", plural: "motos", kg: 150 });
   assert.equal(W.equivalente(W.coisasOf(com), 160).frase, "1,1 moto", "comparação sua entra na lista");
   assert.equal(W.coisasOf(W.apagarCoisa(com, "moto")).length, W.COISAS.length);
 }
@@ -1274,4 +1274,19 @@ console.log("menus legíveis ok");
   for (const p of P.PERCURSOS) if (p.volta) assert.ok(C.distKm(p.pts[0], p.pts[p.pts.length - 1]) < 0.05, p.id + ": volta precisa fechar");
 }
 console.log("trajetos ok");
+
+// ---- 2026-11-29: o app não usa emoji ----
+{
+  const fs = require("fs") as typeof import("fs");
+  // símbolos de texto que podem ficar: direitos autorais e afins
+  const emoji = new RegExp("(?![\\u00a9\\u00ae\\u203c\\u2122])\\p{Extended_Pictographic}", "u");
+  const achados: string[] = [];
+  for (const dir of ["components", "lib", "app"])
+    for (const f of fs.readdirSync(dir)) {
+      if (!/\.(tsx?|css)$/.test(f)) continue;
+      fs.readFileSync(`${dir}/${f}`, "utf8").split("\n").forEach((l, i) => { if (emoji.test(l)) achados.push(`${dir}/${f}:${i + 1}`); });
+    }
+  assert.deepEqual(achados, [], "nenhum emoji no aplicativo");
+}
+console.log("sem emoji ok");
 
