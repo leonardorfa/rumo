@@ -981,14 +981,14 @@ console.log("fatura formato atual do C6 ok");
 
   // objetivos: cada um muda cardio e séries; braços e abdômen são proporcionais
   const cut = L.alvosOf(L.aplicarObjetivo(d0, "cutting"));
-  assert.deepEqual([cut.objetivo, cut.cardioMin, cut.series.Peito, cut.series.Tríceps, cut.series.Abdômen], ["cutting", 200, 10, 7, 5]);
+  assert.deepEqual([cut.objetivo, cut.cardioMin, cut.series.Peito, cut.series.Tríceps, cut.series.Abdômen], ["cutting", 200, 10, 7, undefined]);
   const man = L.alvosOf(L.aplicarObjetivo(d0, "manutencao"));
   assert.deepEqual([man.cardioMin, man.series.Peito, man.series.Bíceps], [150, 6, 5]);
   assert.ok(L.alvosOf(L.aplicarObjetivo(d0, "bulking_sujo")).cardioMin < L.alvosOf(L.aplicarObjetivo(d0, "bulking_limpo")).cardioMin, "bulking sujo tem menos cardio que o limpo");
   assert.equal(L.alvosOf(L.aplicarObjetivo(d0, "nao_existe")).objetivo, "recomposicao", "objetivo desconhecido não muda nada");
   assert.ok(L.OBJETIVOS.length >= 6 && L.OBJETIVOS.every((o) => o.nota.length > 40), "cada objetivo explica de onde vêm os números");
 
-  // exercícios de nome parecido: perguntar, juntar e lembrar que são diferentes
+  // exercícios de nome parecido: só sugerir; juntar é sempre escolha sua
   assert.ok(L.exParecidos("Elevação anilha", "Elevação de ombro anilha"), "o exemplo do usuário");
   assert.ok(L.exParecidos("Elevação lateral", "Elevação lateral com halter"));
   assert.ok(!L.exParecidos("Supino reto", "Supino inclinado"), "variações diferentes não são parecidas");
@@ -996,15 +996,10 @@ console.log("fatura formato atual do C6 ok");
   assert.ok(!L.exParecidos("Tríceps corda", "Tríceps francês"));
   let e = L.saveRoutine(d0, { id: "r", name: "Ombro", exercises: ["Elevação anilha", "Elevação de ombro anilha", "Leg press"] });
   e = L.saveWorkout(e, { id: "", date: "2026-11-12", sets: [{ ex: "Elevação de ombro anilha", kg: 5, reps: 12 }, { ex: "Elevação anilha", kg: 4, reps: 12 }] });
-  assert.deepEqual(L.paresParecidos(e), [["Elevação anilha", "Elevação de ombro anilha"]]);
   assert.deepEqual(L.parecidosCom(e, "Elevação ombro anilha").sort(), ["Elevação anilha", "Elevação de ombro anilha"]);
-  const dist = L.marcarDistintos(e, "Elevação anilha", "Elevação de ombro anilha");
-  assert.deepEqual(L.paresParecidos(dist), [], "depois de dizer que são diferentes, não pergunta mais");
-  assert.equal(L.parecidosCom(dist, "Elevação de ombro anilha").includes("Elevação anilha"), false);
   const junto = L.juntarExercicios(e, "Elevação de ombro anilha", "Elevação anilha");
   assert.deepEqual(L.fitOf(junto).routines[0].exercises, ["Elevação anilha", "Leg press"], "a rotina não repete o exercício");
   assert.deepEqual(L.fitOf(junto).workouts[0].sets.map((s) => s.ex), ["Elevação anilha", "Elevação anilha"], "o histórico passa para o nome escolhido");
-  assert.deepEqual(L.paresParecidos(junto), []);
 }
 console.log("treino livre, objetivos e exercícios parecidos ok");
 
@@ -1144,3 +1139,139 @@ console.log("cores do dinheiro ok");
   assert.equal(L.juntarVarios(d, ["Leg 45"], "  "), d, "nome vazio não muda nada");
 }
 console.log("juntar vários exercícios ok");
+
+// ---- 2026-11-29: renomear e adicionar exercício juntavam sozinhos ----
+{
+  const L = require("../lib/life") as typeof import("../lib/life");
+  const fs = require("fs") as typeof import("fs");
+  const d0 = { version: 1, txs: [], father: [], rules: [], config: DEFAULT_CONFIG, lastBackup: null } as unknown as Data;
+  let d = L.saveRoutine(d0, { id: "r", name: "R", exercises: ["Supino reto", "Supino inclinado"] });
+  d = L.saveWorkout(d, { id: "a", date: "2026-11-10", sets: [{ ex: "Supino reto", kg: 40, reps: 10 }, { ex: "Supino inclinado", kg: 30, reps: 10 }] });
+  d = L.saveWorkout(d, { id: "b", date: "2026-11-17", sets: [{ ex: "Supino reto", kg: 42, reps: 8 }] });
+  assert.equal(L.renomearExercicio(d, "Supino reto", "Supino inclinado"), d, "nome de outro exercício não junta sem confirmar");
+  assert.equal(L.renomearExercicio(d, "Supino reto", "supino INCLINADO"), d, "nem mudando maiúscula");
+  assert.deepEqual(L.knownExercises(L.renomearExercicio(d, "Supino reto", "Supino inclinado", true)), ["Supino inclinado"]);
+  assert.deepEqual(L.knownExercises(L.renomearExercicio(d, "Supino reto", "Supino máquina")), ["Supino inclinado", "Supino máquina"]);
+  const blocos = [{ ex: "Supino reto", sets: [1] }, { ex: "Stiff", sets: [2] }];
+  assert.deepEqual(L.trocarNoTreino(blocos, "Supino reto", "Supino na máquina").map((b) => b.ex), ["Supino na máquina", "Stiff"]);
+  assert.deepEqual(L.trocarNoTreino(blocos, "Supino reto", "Stiff"), [{ ex: "Stiff", sets: [1, 2] }]);
+  // quem já teve os nomes juntados recupera com um backup de antes
+  const junto = L.juntarExercicios(d, "Supino inclinado", "Supino reto");
+  const comNovo = L.saveWorkout(junto, { id: "c", date: "2026-11-24", sets: [{ ex: "Supino reto", kg: 44, reps: 8 }] });
+  const rec = L.recuperarNomes(comNovo, d);
+  assert.equal(rec.treinos, 1);
+  assert.deepEqual(L.fitOf(rec.data).workouts.map((w) => w.sets.map((s) => s.ex)), [["Supino reto", "Supino inclinado"], ["Supino reto"], ["Supino reto"]]);
+  assert.deepEqual(L.fitOf(rec.data).routines[0].exercises, ["Supino reto", "Supino inclinado"]);
+  assert.equal(L.recuperarNomes(d, d).data, d);
+  const tr = fs.readFileSync("components/Treino.tsx", "utf8");
+  assert.ok(/noTreino \? "treino" : "tudo"/.test(tr), "dentro de um treino o padrão é trocar só nele");
+  assert.ok(!/É o mesmo, usar este|ParecidosCard|!parecidos\.length &&/.test(tr), "criar exercício não pergunta para juntar nem esconde o botão Criar");
+}
+console.log("nomes de exercício não se juntam sozinhos ok");
+
+// ---- séries de aquecimento e fim do abdômen ----
+{
+  const L = require("../lib/life") as typeof import("../lib/life");
+  const d0 = { version: 1, txs: [], father: [], rules: [], config: DEFAULT_CONFIG, lastBackup: null } as unknown as Data;
+  let d = L.saveWorkout(d0, { id: "a", date: "2026-11-17", sets: [{ ex: "Supino reto", kg: 40, reps: 8 }] });
+  d = L.saveWorkout(d, { id: "b", date: "2026-11-24", sets: [{ ex: "Supino reto", kg: 90, reps: 3, aq: true }, { ex: "Supino reto", kg: 40, reps: 10 }] });
+  assert.equal(L.feitoNaSemana(d, "2026-11-24").series.Peito, 1, "aquecimento não conta na semana");
+  assert.equal(L.resumoDoDia(d, "2026-11-24", "2026-11-24").series, 1);
+  assert.deepEqual(L.recordsOf(d, L.fitOf(d).workouts[1]), [], "aquecimento não vira recorde");
+  assert.equal(L.exerciseHistory(d, "Supino reto")[1].kg, 40);
+  assert.equal(L.lastSets(d, "Supino reto")?.sets[0].aq, true, "a marca volta no próximo treino");
+  assert.equal(L.exerciciosDoTreino(L.fitOf(d).workouts[1])[0].sets[0].aq, true);
+  assert.ok(!(L.GRUPOS as readonly string[]).includes("Abdômen") && !L.SUGESTOES.includes("Abdominal"));
+  const velho = { ...d0, fit: { ...L.fitOf(d0), alvos: { cardioMin: 150, series: { Abdômen: 6 } }, exGroups: { Prancha: "Abdômen" } } };
+  assert.equal(L.alvosOf(velho).series.Abdômen, undefined, "meta antiga de abdômen some");
+  assert.equal(L.grupoDe(velho, "Prancha"), "Outros");
+}
+console.log("aquecimento e abdômen ok");
+
+// ---- corrida ----
+{
+  const C = require("../lib/corrida") as typeof import("../lib/corrida");
+  const L = require("../lib/life") as typeof import("../lib/life");
+  const P = require("../lib/percursos") as typeof import("../lib/percursos");
+  const d0 = { version: 1, txs: [], father: [], rules: [], config: DEFAULT_CONFIG, lastBackup: null } as unknown as Data;
+  assert.deepEqual([C.parseTempo("25:30"), C.parseTempo("1:02:03"), C.parseTempo("32")], [1530, 3723, 1920]);
+  assert.ok(Number.isNaN(C.parseTempo("7:99")) && Number.isNaN(C.parseTempo("")) && Number.isNaN(C.parseTempo("abc")));
+  assert.equal(C.fmtTempo(3723), "1:02:03");
+  const ps = C.parciais({ id: "", date: "2026-12-02", km: 2.5, seg: 1050, parciais: [400, 430, 440] });
+  assert.deepEqual(ps.map((x) => [x.km, x.seg, x.estimado]), [[1, 400, false], [1, 430, false], [0.5, 220, false]]);
+  assert.deepEqual(C.parciais({ id: "", date: "2026-12-02", km: 2, seg: 800 }).map((x) => [x.pace, x.estimado]), [[400, true], [400, true]]);
+  // posição de cada km: volta recomeça, trecho aberto vai e volta
+  const reta: [number, number][] = [[0, 0], [0, 0.009]];
+  const L1 = C.comprimento(reta);
+  assert.ok(Math.abs(C.pontoNoKm({ pts: reta, volta: false }, L1 * 1.5)[1] - 0.0045) < 1e-6);
+  assert.ok(Math.abs(C.pontoNoKm({ pts: reta, volta: true }, L1 * 1.5)[1] - 0.0045) < 1e-6);
+  assert.ok(Math.abs(C.pontoNoKm({ pts: reta, volta: false }, L1 * 1.8)[1] - 0.0018) < 1e-6);
+  assert.ok(P.PERCURSOS.length >= 14 && new Set(P.PERCURSOS.map((p) => p.id)).size === P.PERCURSOS.length);
+  const g = P.PERCURSOS.find((p) => p.id === "guara2")!;
+  assert.ok(g.volta && Math.abs(C.comprimento(g.pts) - 7.8) < 0.3, "a volta no Guará II inteiro dá cerca de 7,8 km");
+  for (const p of P.PERCURSOS) assert.ok(p.pts.every(([a, o]) => a < -15.6 && a > -15.95 && o < -47.75 && o > -48.12), p.id + " fora do DF");
+  // salvar, resumo e cardio da semana
+  const d = C.saveCorrida(d0, { id: "", date: "2026-12-02", km: 3, seg: 1500 });
+  assert.equal(C.saveCorrida(d, { id: "", date: "2026-12-02", km: 0, seg: 100 }), d);
+  assert.equal(L.feitoNaSemana(d, "2026-12-03").cardio, 25, "corrida conta como cardio");
+  assert.deepEqual([C.resumoCorridas(d, "2026-12-03").semana, C.resumoCorridas(d, "2026-12-03").melhorPace], [3, 500]);
+  const dia = L.resumoDoDia(d, "2026-12-02", "2026-12-03");
+  assert.deepEqual([dia.feito, dia.corridas.length], [false, 1], "corrida aparece no dia sem contar como treino de academia");
+  const e = C.ateOnde(C.destinosOf(d0), 2.5);
+  assert.ok(e.chegou && e.prox && e.chegou.km <= 2.5 && e.prox.km > 2.5);
+  // plano: quarta e domingo, termina na prova, longão cresce devagar e descansa antes
+  assert.equal(C.provaPadrao("2026-11-29"), "2027-07-25");
+  const pl = C.gerarPlano("2026-11-29", "2027-07-25", [0, 3]);
+  const todas = pl.semanas.flatMap((s) => s.sessoes);
+  assert.equal(pl.semanas.length, 34);
+  assert.equal(todas[0].date, "2026-12-02");
+  assert.deepEqual([todas[todas.length - 1].date, todas[todas.length - 1].km], ["2027-07-25", 21.1]);
+  assert.ok(todas.every((x) => [0, 3].includes(new Date(x.date + "T12:00:00").getDay())));
+  const longos = pl.semanas.slice(9, -1).map((s) => s.sessoes[s.sessoes.length - 1].km!);
+  assert.equal(Math.max(...longos), 18);
+  assert.ok(pl.semanas[9].sessoes[1].km! - pl.semanas[8].sessoes[1].km! <= 1.5, "a passagem para a fase de base é suave");
+  assert.ok(longos.every((k, i) => !i || k - Math.max(...longos.slice(0, i)) <= 1.5), "o longão nunca salta mais de 1,5 km sobre o maior já feito");
+  const sabado = C.gerarPlano("2026-11-29", "2027-07-24", [0, 3]).semanas;
+  assert.equal(sabado[sabado.length - 1].sessoes.filter((x) => x.km === 21.1).length, 1, "prova no sábado continua no plano");
+  assert.ok(todas.every((x) => x.km! > 0 && /km/.test(x.titulo + (x.km === 21.1 ? "km" : "")) && !/\bmin\b/.test(x.titulo + " " + x.detalhe)), "o plano é todo por quilômetro, nunca por minuto");
+  assert.ok(C.gerarPlano("2026-11-29", "2027-02-01").aviso && !C.gerarPlano("2026-11-29", "2027-02-01").semanas.length);
+  assert.ok(!C.gerarPlano("2026-11-29", "").semanas.length);
+  // perna na véspera e cardio no dia da corrida viram aviso
+  let a = L.saveRoutine(d0, { id: "p", name: "Perna", exercises: ["Leg press"], cardio: { tipo: "Bike", min: 20 } });
+  a = L.setTrainingDay(L.setTrainingDay(a, 2, "p"), 0, "p");
+  const av = C.avisosCorrida(a, [0, 3]);
+  assert.ok(av.some((x) => /véspera da corrida de quarta/.test(x)) && av.some((x) => /Domingo tem Bike/.test(x)));
+  // leitura dos prints: confere antes de aceitar
+  const ok = C.conferirStrava({ data: "2026-11-29", distanciaKm: 2.5, tempo: "17:30", parciais: ["6:40", "7:10", "7:20"], fcMedia: 150 }, "2026-11-29");
+  assert.deepEqual([ok.km, ok.seg, ok.parciais, ok.alertas], [2.5, 1050, [400, 430, 440], []]);
+  const ruim = C.conferirStrava({ data: "2030-01-01", distanciaKm: "muito", tempo: "x", parciais: ["1:00"] }, "2026-11-29");
+  assert.deepEqual([ruim.km, ruim.seg, ruim.date, ruim.parciais], [undefined, undefined, undefined, undefined]);
+  assert.ok(ruim.alertas.length >= 3);
+  assert.ok(C.conferirStrava(null).alertas.length > 0);
+}
+console.log("corrida ok");
+
+// ---- 2026-11-29: lista dos menus ilegível no tema escuro ----
+{
+  const css = (require("fs") as typeof import("fs")).readFileSync("app/globals.css", "utf8");
+  assert.ok(/select option, select optgroup \{ background-color: var\(--card\); color: var\(--ink\); \}/.test(css), "a lista dos menus tem fundo e texto do tema");
+  const cards = css.match(/--card: [^;]+;/g) ?? [];
+  assert.ok(cards.length >= 3 && cards.every((c) => /^--card: #[0-9a-f]{6};$/i.test(c)), "--card é cor sólida em todos os temas");
+}
+console.log("menus legíveis ok");
+
+// ---- 2026-11-29: trajetos que cortavam mato, água e trilho de metrô ----
+{
+  const C = require("../lib/corrida") as typeof import("../lib/corrida");
+  const P = require("../lib/percursos") as typeof import("../lib/percursos");
+  // os traçados antigos eram o contorno do terreno: poucos pontos e retas longas fora de qualquer pista
+  assert.ok(!P.PERCURSOS.some((p) => p.id === "saburo" || p.id === "central-aguas-claras"), "parques sem pista mapeada ficam de fora");
+  for (const id of ["aguas-claras", "guara", "olhos-dagua", "garcas", "dom-bosco", "taguaparque", "eixo-monumental"]) {
+    const p = P.PERCURSOS.find((x) => x.id === id)!;
+    const densidade = p.pts.length / C.comprimento(p.pts);
+    assert.ok(densidade >= 8, `${id}: o traçado segue as curvas da pista (${densidade.toFixed(1)} pontos por km)`);
+  }
+  for (const p of P.PERCURSOS) if (p.volta) assert.ok(C.distKm(p.pts[0], p.pts[p.pts.length - 1]) < 0.05, p.id + ": volta precisa fechar");
+}
+console.log("trajetos ok");
+

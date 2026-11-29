@@ -1,0 +1,500 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { aiConfig, lerStrava, saveAiConfig } from "@/lib/ai";
+import {
+  ateOnde, avisosCorrida, comprimento, conferirStrava, corridasOf, corridaValida, deleteCorrida, deletePercurso, destinosOf, fmtKm, fmtPace, fmtTempo,
+  gerarPlano, MEIA_KM, pace, parciais, parseTempo, percursosOf, planoDe, pontoNoKm, proximaSessao, provaPadrao, resumoCorridas, saveCorrida, savePercurso, setPlano, trecho,
+  type LatLon, type LeituraStrava,
+} from "@/lib/corrida";
+import { localDay } from "@/lib/format";
+import { WEEKDAYS } from "@/lib/life";
+import type { Percurso } from "@/lib/percursos";
+import { update, useData } from "@/lib/store";
+import type { Corrida } from "@/lib/types";
+import { BarsChart } from "./charts";
+import MapaSat, { type Marco } from "./MapaSat";
+import { act, Button, Card, Expandir, FilePick, Progress, Section, Sheet, toast } from "./ui";
+
+const dataBR = (iso: string) => iso.split("-").reverse().join("/");
+const diaCurto = (iso: string) => `${WEEKDAYS[new Date(iso + "T12:00:00").getDay()].slice(0, 3)} ${dataBR(iso).slice(0, 5)}`;
+const num = (v: number, max = 1) => v.toLocaleString("pt-BR", { maximumFractionDigits: max });
+const parseNum = (v: string) => parseFloat(v.replace(",", "."));
+const COR_RAPIDO = "#0f9d74", COR_MEDIO = "#5b6cff", COR_LENTO = "#e8590c";
+
+export default function CorridaAba() {
+  const d = useData();
+  const hoje = localDay();
+  const p = planoDe(d);
+  const corridas = corridasOf(d);
+  const r = resumoCorridas(d);
+  const [form, setForm] = useState<{ c?: Corrida; leitura?: LeituraStrava } | null>(null);
+  const [ver, setVer] = useState<string | null>(null);
+  const [strava, setStrava] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const vista = corridas.find((c) => c.id === ver);
+  const plano = p.inicio && p.prova ? gerarPlano(p.inicio, p.prova, p.dias ?? [0, 3]) : null;
+  const prox = plano ? proximaSessao(plano.semanas) : null;
+  const feita = !!prox && corridas.some((c) => c.date === prox.date);
+  const sessao = feita ? proximaSessao(plano!.semanas, nextDay(prox!.date)) : prox;
+  const avisos = avisosCorrida(d);
+
+  return (
+    <>
+      {!plano || editando ? <ComecarPlano onPronto={() => setEditando(false)} /> : (
+        <Card className="mt-3">
+          {sessao ? (
+            <>
+              <div className="text-[13px] text-ink3">{sessao.date === hoje ? "Hoje" : "Próxima"} · {diaCurto(sessao.date)} · semana {sessao.semana} de {plano.semanas.length}</div>
+              <div className="text-[22px] font-bold">{sessao.titulo}</div>
+              <div className="text-[13px] text-ink2">{sessao.detalhe}</div>
+              <div className="text-[12px] text-ink3 mt-1">{sessao.fase}</div>
+            </>
+          ) : <div className="font-semibold">Plano concluído.</div>}
+          {p.prova && p.prova >= hoje && <div className="text-[13px] text-ink2 mt-2">Meia maratona em {dataBR(p.prova)}: faltam {Math.round((Date.parse(p.prova) - Date.parse(hoje)) / 864e5)} dias.</div>}
+        </Card>
+      )}
+
+      <div className="grid grid-cols-2 gap-2 mt-3">
+        <Button tone="primary" onClick={() => setStrava(true)}>Print do Strava</Button>
+        <Button onClick={() => setForm({})}>Anotar na mão</Button>
+      </div>
+
+      {avisos.length > 0 && (
+        <Card className="mt-3">
+          <div className="font-semibold mb-1">Corrida + academia</div>
+          {avisos.map((a) => <p key={a} className="text-[13px] text-ink2 py-1">{a}</p>)}
+        </Card>
+      )}
+
+      {corridas.length > 0 && (
+        <>
+          <Section>Seus números</Section>
+          <Card>
+            <div className="grid grid-cols-2 gap-y-3 text-center">
+              {[[`${num(r.semana)} km`, "nesta semana"], [`${num(r.mes)} km`, "neste mês"], [`${num(r.total)} km`, "no total"], [r.melhorPace ? fmtTempo(r.melhorPace) : "–", "melhor ritmo /km"]].map(([v, l]) => (
+                <div key={l}><div className="num text-[20px] font-bold">{v}</div><div className="text-[12px] text-ink3">{l}</div></div>
+              ))}
+            </div>
+            <div className="mt-4">
+              <div className="flex justify-between text-[13px] mb-1"><span className="text-ink2">Maior corrida rumo à meia</span><span className="font-semibold">{num(r.maior)} de {num(MEIA_KM)} km</span></div>
+              <Progress value={r.maior} max={MEIA_KM} color="var(--s1)" />
+            </div>
+          </Card>
+          {corridas.length > 1 && (
+            <Card className="mt-2">
+              <div className="text-[13px] text-ink2">Distância por corrida (km)</div>
+              <BarsChart name="km" data={corridas.slice(-10).map((c) => ({ label: dataBR(c.date).slice(0, 5), value: c.km }))} />
+            </Card>
+          )}
+          <div className="mt-2"><AteOnde titulo="Tudo que você já correu" km={r.total} /></div>
+          <Destinos />
+
+          <Section>Corridas</Section>
+          <div className="card px-4">
+            {[...corridas].reverse().map((c, i) => {
+              const perc = percursosOf(d).find((x) => x.id === c.percursoId);
+              return (
+                <button key={c.id} onClick={() => setVer(c.id)} className={`w-full flex items-center gap-3 py-3 text-left ${i ? "border-t border-line" : ""}`}>
+                  <span className="flex-1 min-w-0">
+                    <span className="block">{diaCurto(c.date)} · <b>{fmtKm(c.km)}</b></span>
+                    <span className="block text-[12px] text-ink3 truncate">{fmtTempo(c.seg)} · {fmtPace(pace(c))}{perc ? ` · ${perc.nome}` : ""}</span>
+                  </span>
+                  <span className="text-ink3 text-xl" aria-hidden>›</span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      <Percursos />
+      {plano && <PlanoCompleto semanas={plano.semanas} aviso={plano.aviso} onMudar={() => { setEditando(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
+
+      {strava && <StravaSheet onClose={() => setStrava(false)} onLido={(leitura) => { setStrava(false); setForm({ leitura }); }} />}
+      {form && <CorridaForm c={form.c} leitura={form.leitura} onClose={() => setForm(null)} />}
+      {vista && !form && <DetalheSheet c={vista} onClose={() => setVer(null)} onEditar={() => setForm({ c: vista })} />}
+    </>
+  );
+}
+
+const nextDay = (iso: string) => localDay(new Date(Date.parse(`${iso}T12:00:00`) + 864e5));
+
+// ---------- plano ----------
+
+function ComecarPlano({ onPronto }: { onPronto: () => void }) {
+  const d = useData();
+  const p = planoDe(d);
+  const [prova, setProva] = useState(p.prova ?? provaPadrao());
+  const [dias, setDias] = useState<number[]>(p.dias ?? [0, 3]);
+  const inicio = p.inicio ?? localDay();
+  const teste = gerarPlano(inicio, prova, dias);
+  return (
+    <Card className="mt-3">
+      <div className="text-[18px] font-bold">Do zero à meia maratona</div>
+      <p className="text-[13px] text-ink2 mt-1 mb-3">Começa alternando correr e andar. Confira o dia da prova e os dias em que vai correr.</p>
+      <label className="block mb-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Dia da meia maratona</span>
+        <input type="date" value={prova} min={localDay()} onChange={(e) => setProva(e.target.value)} /></label>
+      <div className="flex gap-1 mb-3" role="group" aria-label="Dias de corrida">
+        {[1, 2, 3, 4, 5, 6, 0].map((w) => (
+          <button key={w} aria-pressed={dias.includes(w)} onClick={() => setDias(dias.includes(w) ? dias.filter((x) => x !== w) : [...dias, w])}
+            className={`flex-1 h-10 rounded-xl text-[13px] font-semibold ${dias.includes(w) ? "bg-ok text-[#031a14]" : "bg-fill text-ink3"}`}>{WEEKDAYS[w].slice(0, 3)}</button>
+        ))}
+      </div>
+      {teste.aviso && <p className="text-[13px] text-alert mb-2">{teste.aviso}</p>}
+      <Button tone="primary" className="w-full" disabled={!teste.semanas.length}
+        onClick={() => { act("Plano salvo", (dd) => setPlano(dd, { inicio, prova, dias })); onPronto(); }}>Montar meu plano ({teste.semanas.length} semanas)</Button>
+    </Card>
+  );
+}
+
+function PlanoCompleto({ semanas, aviso, onMudar }: { semanas: ReturnType<typeof gerarPlano>["semanas"]; aviso: string | null; onMudar: () => void }) {
+  const d = useData();
+  const hoje = localDay();
+  const corridas = corridasOf(d);
+  const [tudo, setTudo] = useState(false);
+  const atualN = (semanas.find((s) => s.sessoes.some((x) => x.date >= hoje)) ?? semanas[semanas.length - 1])?.n ?? 1;
+  const mostradas = tudo ? semanas : semanas.filter((s) => s.n >= atualN && s.n < atualN + 3);
+  return (
+    <>
+      <Section>Plano até a prova</Section>
+      <Card>
+        {aviso && <p className="text-[13px] text-alert mb-2">{aviso}</p>}
+        <p className="text-[13px] text-ink2 mb-2">Dor que muda o jeito de pisar: pare. Antes de começar, vale um check-up, principalmente se você tem histórico de pressão, coração ou joelho.</p>
+        {mostradas.map((s) => {
+          return (
+            <Expandir key={s.n} aberto={s.n === atualN} className="border-t border-line py-2" titulo={<span className="text-[14px]">Semana {s.n} · {dataBR(s.sessoes[0]?.date ?? hoje).slice(0, 5)} <span className="text-ink3">· {s.fase}</span></span>}>
+              {s.sessoes.map((x) => (
+                <div key={x.date} className="py-1.5 text-[14px]">
+                  <div>{corridas.some((c) => c.date === x.date) ? <b className="text-ok">✓ </b> : null}{diaCurto(x.date)}: <b>{x.titulo}</b></div>
+                  <div className="text-[12px] text-ink3">{x.detalhe}</div>
+                </div>
+              ))}
+            </Expandir>
+          );
+        })}
+        <div className="flex justify-between gap-2 mt-3">
+          <button className="text-link text-[14px] font-semibold" onClick={() => setTudo(!tudo)}>{tudo ? "Mostrar menos" : `Ver as ${semanas.length} semanas`}</button>
+          <button className="text-link text-[14px] font-semibold" onClick={onMudar}>Mudar prova ou dias</button>
+        </div>
+      </Card>
+    </>
+  );
+}
+
+// ---------- equivalência de distância ----------
+
+function AteOnde({ titulo, km }: { titulo: string; km: number }) {
+  const d = useData();
+  const e = ateOnde(destinosOf(d), km);
+  return (
+    <Card>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[13px] text-ink2">{titulo}</span>
+        <span className="num text-[24px] font-bold">{fmtKm(km)}</span>
+      </div>
+      <div className="text-center text-[44px] leading-none my-2" aria-hidden>🏃 ➜ 📍</div>
+      <div className="text-center text-[15px]">
+        {e.chegou ? <>É como ir da Rodoviária do Plano até <b>{e.chegou.nome}</b>.</> : "Ainda não chega no primeiro destino."}
+      </div>
+      {e.prox && (
+        <div className="mt-3">
+          <Progress value={km} max={e.prox.km} color="var(--s1)" />
+          <div className="text-[12px] text-ink3 mt-1">Próximo destino: {e.prox.nome} ({fmtKm(e.prox.km)} em linha reta). Faltam {fmtKm(e.falta)}.</div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function Destinos() {
+  const d = useData();
+  const meus = planoDe(d).destinos ?? [];
+  const [aberto, setAberto] = useState(false);
+  const [nome, setNome] = useState("");
+  const [km, setKm] = useState("");
+  const v = parseNum(km);
+  return (
+    <>
+      <button onClick={() => setAberto(true)} className="text-link text-[14px] font-semibold px-1 mt-2">Meus destinos ›</button>
+      {aberto && (
+        <Sheet open onClose={() => setAberto(false)} title="Meus destinos">
+          {meus.map((x) => (
+            <div key={x.nome} className="flex items-center gap-3 py-2 border-b border-line">
+              <span className="flex-1 min-w-0 truncate">{x.nome}</span><span className="text-ink3 text-[13px]">{fmtKm(x.km)}</span>
+              <button className="text-ink3 px-1" aria-label={`Apagar ${x.nome}`} onClick={() => act("Apagado", (dd) => setPlano(dd, { destinos: meus.filter((y) => y.nome !== x.nome) }))}>×</button>
+            </div>
+          ))}
+          <label className="block my-2"><span className="block text-[13px] text-ink3 px-1 mb-1">Lugar (com o artigo)</span>
+            <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: a casa da minha avó" /></label>
+          <label className="block mb-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Distância (km)</span>
+            <input inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} /></label>
+          <Button tone="primary" className="w-full" disabled={!nome.trim() || !(v > 0)} onClick={() => {
+            act("Destino salvo", (dd) => setPlano(dd, { destinos: [...meus.filter((y) => y.nome !== nome.trim()), { nome: nome.trim(), km: v }] }));
+            setNome(""); setKm("");
+          }}>Adicionar</Button>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+// ---------- Strava ----------
+
+/** Diminui a imagem antes de enviar (print de iPhone é grande à toa). */
+async function reduzir(f: File): Promise<{ mime: string; base64: string }> {
+  const url = URL.createObjectURL(f);
+  try {
+    const img = new Image();
+    await new Promise<void>((ok, erro) => { img.onload = () => ok(); img.onerror = () => erro(new Error("Não consegui abrir a imagem.")); img.src = url; });
+    const k = Math.min(1, 2000 / Math.max(img.width, img.height));
+    const cv = document.createElement("canvas");
+    cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+    cv.getContext("2d")!.drawImage(img, 0, 0, cv.width, cv.height);
+    return { mime: "image/jpeg", base64: cv.toDataURL("image/jpeg", 0.9).split(",")[1] };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function StravaSheet({ onClose, onLido }: { onClose: () => void; onLido: (l: LeituraStrava) => void }) {
+  const [chave, setChave] = useState("");
+  const [temChave, setTemChave] = useState(() => !!aiConfig().key);
+  const [lendo, setLendo] = useState(false);
+  const [erro, setErro] = useState("");
+  const aberta = useRef(true);
+  useEffect(() => { aberta.current = true; return () => { aberta.current = false; }; }, []);
+  async function ler(files: File[]) {
+    setErro(""); setLendo(true);
+    try {
+      const imgs = await Promise.all(files.slice(0, 5).map(reduzir));
+      const lido = conferirStrava(await lerStrava(imgs, localDay()));
+      if (aberta.current) onLido(lido);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não deu para ler.");
+      setLendo(false);
+    }
+  }
+  return (
+    <Sheet open onClose={onClose} title="Print do Strava">
+      <p className="text-[14px] text-ink2 mb-3">Escolha o print do resumo e, se tiver, o das parciais por km (até 5 imagens). Você confere tudo antes de salvar.</p>
+      <p className="text-[13px] text-ink3 mb-3">As imagens saem do aparelho e vão para o Google (Gemini), com a sua chave.</p>
+      {!temChave ? (
+        <>
+          <label className="block mb-2"><span className="block text-[13px] text-ink3 px-1 mb-1">Chave grátis do Gemini (aistudio.google.com/apikey)</span>
+            <input type="password" autoComplete="off" value={chave} onChange={(e) => setChave(e.target.value)} /></label>
+          <Button tone="primary" className="w-full" disabled={!chave.trim()} onClick={() => { saveAiConfig({ key: chave }); setTemChave(true); }}>Salvar a chave neste aparelho</Button>
+        </>
+      ) : lendo ? <div className="text-center py-4" role="status">Lendo as imagens…</div>
+        : <FilePick accept="image/*" label="Escolher imagens" tone="primary" className="w-full" onFiles={ler} />}
+      {erro && <p className="text-[13px] text-alert mt-3" role="alert">{erro}</p>}
+      {erro && temChave && <button className="text-link text-[14px] font-semibold mt-2" onClick={() => { setTemChave(false); setErro(""); }}>Trocar a chave</button>}
+    </Sheet>
+  );
+}
+
+// ---------- anotar / conferir ----------
+
+function CorridaForm({ c, leitura, onClose }: { c?: Corrida; leitura?: LeituraStrava; onClose: () => void }) {
+  const d = useData();
+  const ini = c ?? leitura;
+  const [date, setDate] = useState(ini?.date ?? localDay());
+  const [km, setKm] = useState(ini?.km ? String(ini.km).replace(".", ",") : "");
+  const [tempo, setTempo] = useState(ini?.seg ? fmtTempo(ini.seg) : "");
+  const [parc, setParc] = useState(ini?.parciais?.map(fmtTempo).join(", ") ?? "");
+  const [perc, setPerc] = useState(c?.percursoId ?? "");
+  const [elev, setElev] = useState(ini?.elev !== undefined ? String(ini.elev) : "");
+  const [fc, setFc] = useState(ini?.fc !== undefined ? String(ini.fc) : "");
+  const [nota, setNota] = useState(c?.nota ?? "");
+  const v = { km: parseNum(km), seg: parseTempo(tempo) };
+  const ok = corridaValida(v);
+  const lista = parc.split(/[\s;,]+/).filter(Boolean).map(parseTempo);
+  const n = ok ? Math.ceil(v.km - 0.005) : 0;
+  const parcOk = !lista.length || (lista.length === n && lista.every((x) => x > 0));
+  return (
+    <Sheet open onClose={onClose} title={c ? "Editar corrida" : leitura ? "Confira a leitura" : "Nova corrida"}>
+      {leitura && leitura.alertas.length > 0 && <div className="card p-3 mb-3">{leitura.alertas.map((a) => <p key={a} className="text-[13px] text-alert">{a}</p>)}</div>}
+      <label className="block mb-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Dia</span>
+        <input type="date" value={date} max={localDay()} onChange={(e) => setDate(e.target.value)} /></label>
+      <div className="grid grid-cols-2 gap-2 mb-1">
+        <label className="block min-w-0"><span className="block text-[13px] text-ink3 px-1 mb-1">Distância (km)</span>
+          <input inputMode="decimal" className="num" value={km} onChange={(e) => setKm(e.target.value)} placeholder="3,2" /></label>
+        <label className="block min-w-0"><span className="block text-[13px] text-ink3 px-1 mb-1">Tempo</span>
+          <input inputMode="numeric" className="num" value={tempo} onChange={(e) => setTempo(e.target.value)} placeholder="25:30" /></label>
+      </div>
+      <p className="text-[13px] text-ink2 px-1 mb-3" aria-live="polite">{ok ? `Ritmo médio: ${fmtPace(pace(v))}` : "Preencha distância e tempo (minutos:segundos)."}</p>
+      <label className="block mb-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Onde</span>
+        <select value={perc} onChange={(e) => setPerc(e.target.value)}>
+          <option value="">Sem mapa</option>
+          {percursosOf(d).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+        </select>
+        <span className="block text-[12px] text-ink3 px-1 mt-1">Correu em outro lugar? Desenhe em Percursos, “Personalizado”.</span></label>
+      <label className="block mb-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Ritmo de cada km (opcional){n ? `: ${n} valores` : ""}</span>
+        <input value={parc} onChange={(e) => setParc(e.target.value)} placeholder="7:10, 7:25, 7:05" />
+        {!parcOk && <span className="block text-[12px] text-alert px-1 mt-1">São {n} valores no formato 7:10 (o último é o km incompleto).</span>}</label>
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        <label className="block min-w-0"><span className="block text-[13px] text-ink3 px-1 mb-1">Subida (m)</span>
+          <input inputMode="numeric" value={elev} onChange={(e) => setElev(e.target.value)} /></label>
+        <label className="block min-w-0"><span className="block text-[13px] text-ink3 px-1 mb-1">Batimento médio</span>
+          <input inputMode="numeric" value={fc} onChange={(e) => setFc(e.target.value)} /></label>
+      </div>
+      <label className="block mb-4"><span className="block text-[13px] text-ink3 px-1 mb-1">Anotação</span>
+        <input value={nota} onChange={(e) => setNota(e.target.value)} /></label>
+      <Button tone="primary" className="w-full" disabled={!ok || !parcOk} onClick={() => {
+        act("Corrida salva", (dd) => saveCorrida(dd, {
+          id: c?.id ?? "", date, ...v, parciais: lista.length ? lista : undefined, percursoId: perc || undefined,
+          elev: elev.trim() ? parseNum(elev) || 0 : undefined, fc: parseNum(fc) > 0 ? parseNum(fc) : undefined, nota: nota.trim() || undefined,
+        }));
+        onClose();
+      }}>Salvar</Button>
+    </Sheet>
+  );
+}
+
+// ---------- detalhe por km ----------
+
+function DetalheSheet({ c, onClose, onEditar }: { c: Corrida; onClose: () => void; onEditar: () => void }) {
+  const d = useData();
+  const perc = percursosOf(d).find((x) => x.id === c.percursoId);
+  const ps = parciais(c);
+  const [sel, setSel] = useState<number | null>(null);
+  const media = pace(c);
+  const inteiros = ps.filter((x) => x.km >= 0.5);
+  const rapido = inteiros.reduce((a, x) => (x.pace < a.pace ? x : a), ps[0]);
+  const lento = inteiros.reduce((a, x) => (x.pace > a.pace ? x : a), ps[0]);
+  const cor = (p: number) => (p < media * 0.98 ? COR_RAPIDO : p > media * 1.02 ? COR_LENTO : COR_MEDIO);
+  const fimDe = (n: number) => ps.slice(0, n).reduce((a, x) => a + x.km, 0);
+  const marcos: Marco[] = perc ? ps.map((x) => ({ p: pontoNoKm(perc, fimDe(x.n)), rotulo: num(fimDe(x.n)), cor: cor(x.pace), forte: sel === x.n })) : [];
+  // o selecionado por último, para ficar por cima quando as voltas se sobrepõem
+  marcos.sort((a, b) => Number(a.forte) - Number(b.forte));
+  const destaque = perc && sel ? trecho(perc, fimDe(sel - 1), fimDe(sel)) : undefined;
+  return (
+    <Sheet open onClose={onClose} title={`${diaCurto(c.date)} · ${fmtKm(c.km)}`}>
+      <div className="grid grid-cols-3 gap-2 text-center mb-3">
+        {[[fmtTempo(c.seg), "tempo"], [fmtTempo(media), "ritmo /km"], [`${num((c.km / c.seg) * 3600)} km/h`, "velocidade"],
+          ...(c.elev !== undefined ? [[`${num(c.elev, 0)} m`, "subida"]] : []), ...(c.fc ? [[`${c.fc}`, "bpm médio"]] : []),
+          ...(perc ? [[num(c.km / comprimento(perc.pts), 1), perc.volta ? "voltas" : "vezes o trecho"]] : [])].map(([v, l]) => (
+          <div key={l} className="card p-2"><div className="num font-bold">{v}</div><div className="text-[11px] text-ink3">{l}</div></div>
+        ))}
+      </div>
+      {perc ? (
+        <>
+          <MapaSat key={perc.id} pts={perc.pts} destaque={destaque} marcos={marcos} satelite={!planoDe(d).semSatelite} />
+          <p className="text-[12px] text-ink3 mb-3">{perc.nome}. Cada bolinha é onde terminou um km, contando do ponto verde pelo traçado (estimativa, o app não usa o seu GPS). Verde foi mais rápido que a média, laranja mais lento.</p>
+        </>
+      ) : <p className="text-[13px] text-ink3 mb-3">Edite e escolha o lugar para ver os km no mapa.</p>}
+      <div className="card px-3 mb-3">
+        {ps.map((x) => (
+          <button key={x.n} onClick={() => setSel(sel === x.n ? null : x.n)} aria-pressed={sel === x.n}
+            className={`w-full grid grid-cols-[64px_1fr_auto] items-center gap-2 py-2 border-t border-line first:border-t-0 text-left ${sel === x.n ? "bg-fill rounded-lg" : ""}`}>
+            <span className="text-[14px] font-semibold">{x.km < 1 ? `+${num(x.km, 2)}` : `Km ${x.n}`}</span>
+            <span>
+              <span className="block h-2 rounded-full" style={{ width: `${Math.max(12, (rapido.pace / x.pace) * 100)}%`, background: cor(x.pace) }} />
+              <span className="block text-[11px] text-ink3">{fmtTempo(x.seg)} no trecho · {fmtTempo(x.acum)} acumulado</span>
+            </span>
+            <span className="text-right">
+              <span className="block num text-[14px] font-semibold">{x.estimado ? "≈ " : ""}{fmtTempo(x.pace)}</span>
+              <span className="block text-[11px] text-ink3">{Math.abs(x.pace - media) < 1 ? "na média" : `${x.pace < media ? "−" : "+"}${Math.round(Math.abs(x.pace - media))} s`}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      {ps[0].estimado
+        ? <p className="text-[13px] text-ink3 mb-3">Sem as parciais, cada km está com o ritmo médio. Mande o print das parciais ou edite para ver o real.</p>
+        : inteiros.length > 1 && <p className="text-[13px] text-ink2 mb-3">Km mais rápido: {rapido.n} ({fmtTempo(rapido.pace)}). Mais lento: {lento.n} ({fmtTempo(lento.pace)}). Diferença de {Math.round(lento.pace - rapido.pace)} s.</p>}
+      {c.nota && <p className="text-[13px] text-ink3 mb-3">“{c.nota}”</p>}
+      <AteOnde titulo="Nesta corrida" km={c.km} />
+      <div className="flex gap-2 mt-3">
+        <Button tone="danger" className="flex-1" onClick={() => { act("Corrida apagada", (dd) => deleteCorrida(dd, c.id)); onClose(); }}>Apagar</Button>
+        <Button tone="primary" className="flex-[2]" onClick={onEditar}>Editar</Button>
+      </div>
+    </Sheet>
+  );
+}
+
+// ---------- percursos ----------
+
+function Percursos() {
+  const d = useData();
+  const todos = percursosOf(d);
+  const [ver, setVer] = useState<string | null>(null);
+  const [novo, setNovo] = useState(false);
+  const [tudo, setTudo] = useState(false);
+  const p = todos.find((x) => x.id === ver);
+  // sem abrir tudo: os cinco principais e os que você desenhou
+  const lista = tudo ? todos : todos.filter((x, i) => i < 5 || x.id.startsWith("meu-"));
+  return (
+    <>
+      <Section>Percursos em Brasília</Section>
+      <div className="card px-4">
+        {lista.map((x, i) => (
+          <button key={x.id} onClick={() => setVer(x.id)} className={`w-full flex items-center gap-3 py-3 text-left ${i ? "border-t border-line" : ""}`}>
+            <span className="flex-1 min-w-0"><span className="block truncate">{x.nome}</span><span className="block text-[12px] text-ink3">{x.regiao} · {num(comprimento(x.pts))} km{x.volta ? " a volta" : " só a ida"}</span></span>
+            <span className="text-ink3 text-xl" aria-hidden>›</span>
+          </button>
+        ))}
+        <button onClick={() => setTudo(!tudo)} className="w-full py-3 text-left border-t border-line text-link font-semibold">{tudo ? "Mostrar menos" : `Ver todos os ${todos.length} lugares`}</button>
+        <button onClick={() => setNovo(true)} className="w-full py-3 text-left border-t border-line text-link font-semibold">+ Personalizado (desenhar no mapa)</button>
+      </div>
+      {p && <PercursoSheet p={p} onClose={() => setVer(null)} />}
+      {novo && <DesenharSheet onClose={() => setNovo(false)} />}
+    </>
+  );
+}
+
+function PercursoSheet({ p, onClose }: { p: Percurso; onClose: () => void }) {
+  const d = useData();
+  const total = comprimento(p.pts);
+  const satelite = !planoDe(d).semSatelite;
+  const marcos: Marco[] = Array.from({ length: Math.floor(total) }, (_, i) => ({ p: pontoNoKm(p, i + 1), rotulo: String(i + 1), cor: COR_MEDIO }));
+  const meu = !!d.fit?.percursos?.some((x) => x.id === p.id);
+  return (
+    <Sheet open onClose={onClose} title={p.nome}>
+      <MapaSat key={p.id} pts={p.pts} marcos={marcos} satelite={satelite} altura={360} />
+      <p className="text-[14px] mt-2"><b>{num(total, 2)} km</b> {p.volta ? "cada volta" : `na ida, ${num(total * 2, 2)} km ida e volta`}. {p.dica}</p>
+      {p.volta && <p className="text-[13px] text-ink2 mt-1">Para fazer 5 km: {num(5 / total, 1)} voltas. Para 21,1 km: {num(MEIA_KM / total, 1)} voltas.</p>}
+      <p className="text-[12px] text-ink3 mt-1">Distância medida no traçado do mapa. Pode variar um pouco do seu relógio ou do Strava.</p>
+      <label className="flex items-center gap-3 py-3"><input type="checkbox" className="!w-5 !h-5 accent-[var(--meu)]" checked={satelite} onChange={(e) => update((dd) => setPlano(dd, { semSatelite: !e.target.checked }))} />
+        <span className="text-[14px]">Imagem de satélite (baixa da internet)</span></label>
+      <a className="block text-center rounded-xl bg-fill py-3 font-semibold text-link" target="_blank" rel="noopener noreferrer"
+        href={`https://www.google.com/maps/@?api=1&map_action=map&basemap=satellite&zoom=15&center=${p.pts[0][0]},${p.pts[0][1]}`}>Abrir no Google Maps</a>
+      {meu && <Button tone="danger" className="w-full mt-2" onClick={() => { act("Percurso apagado", (dd) => deletePercurso(dd, p.id)); onClose(); }}>Apagar percurso</Button>}
+    </Sheet>
+  );
+}
+
+function DesenharSheet({ onClose }: { onClose: () => void }) {
+  const d = useData();
+  const [nome, setNome] = useState("");
+  const [pts, setPts] = useState<LatLon[]>([]);
+  const [volta, setVolta] = useState(false);
+  const [inicio, setInicio] = useState<{ p: LatLon; n: number }>({ p: [-15.7939, -47.8828], n: 0 });
+  const desenho = volta && pts.length > 2 ? [...pts, pts[0]] : pts;
+  const total = comprimento(desenho);
+  const marcos: Marco[] = Array.from({ length: Math.floor(total) }, (_, i) => ({ p: pontoNoKm({ pts: desenho, volta }, i + 1), rotulo: String(i + 1), cor: COR_MEDIO }));
+  return (
+    <Sheet open onClose={() => { if (!pts.length || window.confirm("Fechar sem salvar o desenho?")) onClose(); }} title="Percurso personalizado">
+      <p className="text-[13px] text-ink2 mb-2">Toque no mapa seguindo o caminho, curva a curva. Arraste para andar pelo mapa.</p>
+      <div className="flex gap-2 mb-2">
+        <select aria-label="Ir para um lugar conhecido" value="" onChange={(e) => { const p = percursosOf(d).find((x) => x.id === e.target.value); if (p) setInicio({ p: p.pts[0], n: inicio.n + 1 }); }}>
+          <option value="">Ir para…</option>
+          {percursosOf(d).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+        </select>
+        <Button className="shrink-0 whitespace-nowrap !text-[14px]" onClick={() => navigator.geolocation?.getCurrentPosition(
+          (g) => setInicio({ p: [g.coords.latitude, g.coords.longitude], n: inicio.n + 1 }),
+          () => toast("Não consegui sua localização"))}>Onde estou</Button>
+      </div>
+      <MapaSat key={inicio.n} centro={inicio.p} pts={desenho} marcos={marcos} satelite={!planoDe(d).semSatelite} altura={360} onTocar={(p) => setPts((x) => [...x, p])} />
+      <div className="flex items-center justify-between my-2">
+        <b className="num">{num(total, 2)} km</b>
+        <button className="text-link text-[14px] font-semibold" disabled={!pts.length} onClick={() => setPts(pts.slice(0, -1))}>Desfazer ponto</button>
+      </div>
+      <label className="flex items-center gap-3 pb-3"><input type="checkbox" className="!w-5 !h-5 accent-[var(--meu)]" checked={volta} onChange={(e) => setVolta(e.target.checked)} /><span className="text-[14px]">É uma volta (termina onde começa)</span></label>
+      <label className="block mb-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Nome</span><input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: volta perto de casa" /></label>
+      <Button tone="primary" className="w-full" disabled={!nome.trim() || pts.length < 2} onClick={() => {
+        act("Percurso salvo", (dd) => savePercurso(dd, { id: `meu-${Date.now().toString(36)}`, nome: nome.trim(), regiao: "Seu", volta, dica: "", pts: desenho }));
+        onClose();
+      }}>Salvar percurso</Button>
+    </Sheet>
+  );
+}

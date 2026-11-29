@@ -12,7 +12,13 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 ## Regras do projeto
 
 - Nenhum dado pessoal no código nem no repositório (senha do PDF, nomes, CPF, nascimento, metas, treino, valores de CDB e cripto, locais de gasto). Esses dados ficam só em arquivos privados do usuário, importados no app.
-- Só saem do aparelho: o CDI do Banco Central, a pergunta opcional ao Gemini e a cotação da Coinbase (só o símbolo da moeda, ligável em Mais).
+- Só saem do aparelho: o CDI do Banco Central, a pergunta opcional ao Gemini, os prints do Strava que você escolher ler (também Gemini, com a sua chave), a cotação da Coinbase (só o símbolo da moeda, ligável em Mais) e os pedidos de imagem de satélite ao Esri (desligável no percurso).
+- Nomes de exercício nunca se juntam sozinhos: juntar exige ação explícita. Renomear dentro de um treino muda só aquele treino por padrão.
+- Série de aquecimento (`aq`) não conta como série válida (semana, recorde, evolução); use `validas()`.
+- Abdômen foi retirado a pedido do usuário. Não recriar.
+- Plano de corrida é sempre por distância (km e metros), nunca por minuto: pedido do usuário.
+- Percurso novo só com caminho mapeado e conferido sobre o satélite; nunca o contorno do terreno.
+- Corrida: contas em `lib/corrida.ts`, traçados em `lib/percursos.ts` (OpenStreetMap; o Guará II é a volta inteira pela Av. Contorno), mapa sem biblioteca em `components/MapaSat.tsx`.
 - Tudo que for novo é personalizável e entra no backup (o backup é o objeto `Data` inteiro).
 - Publicar com `npm run publicar` (GitHub Pages, endereço com prefixo `/rumo`). O Netlify não é mais usado.
 - Sem caminhos absolutos para arquivos (`/fonts/...`): usar o prefixo `NEXT_PUBLIC_BASE_PATH`.
@@ -27,6 +33,9 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 
 | Data | O que quebrou | Causa | Teste (em `checks/selfcheck.ts`) |
 |---|---|---|---|
+| 2026-11-29 | Percursos de corrida cortavam mato, beira d'água e trilho do metrô; Águas Claras cruzava o próprio caminho | Os traçados eram o contorno do terreno no mapa (ou o contorno externo de toda a malha), não uma pista | "o traçado segue as curvas da pista", "parques sem pista mapeada ficam de fora", "volta precisa fechar" |
+| 2026-11-29 | No computador, a lista aberta dos menus ficava em branco no tema escuro (só a opção sob o mouse aparecia) | As opções herdavam texto claro e o fundo translúcido `--fill`, que a lista nativa pinta como claro | "a lista dos menus tem fundo e texto do tema", "--card é cor sólida em todos os temas" |
+| 2026-11-29 | Renomear um exercício num treino antigo mudava todos; criar um exercício forçava juntar com um parecido | O lápis do treino renomeava o histórico inteiro, nome já existente juntava sem confirmar e o botão de criar sumia quando havia parecido | "nome de outro exercício não junta sem confirmar", "dentro de um treino o padrão é trocar só nele", "criar exercício não pergunta para juntar nem esconde o botão Criar" |
 | 2026-11-16 | Colunas do gráfico de categorias ficaram invisíveis no visual novo | Os degradês estavam dentro de um componente próprio e o Recharts ignora filhos desconhecidos (o `fill="url(#...)"` apontava para nada) | "defs dos gráficos não podem estar dentro de um componente" |
 | 2026-11-16 | Marca de "feito" branca sobre o verde-água claro do tema escuro quase não aparecia | `bg-ok text-white` com a nova cor `--ok` | "bg-ok com texto branco" |
 | 2026-11-15 | Com uma janela aberta, rolar fazia a página de trás rolar e a janela ficava torta (iPhone) | Nada travava a rolagem do `<body>` | "Sheet trava a rolagem da página de trás", "a janela não passa a rolagem para a página" |

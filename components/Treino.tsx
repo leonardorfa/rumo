@@ -4,20 +4,22 @@ import { useEffect, useMemo, useState } from "react";
 import { shareFile } from "@/lib/backup";
 import { localDay } from "@/lib/format";
 import {
-  rascunhoChave, seriesFaltando, parecidosCom, marcarDistintos, paresParecidos, juntarExercicios, alvosOf, aguaOf, feitoNaSemana, fmtAgua, mesmoEx, juntarVarios, seriesDoExercicio, agrupar, buildIcs, deleteRoutine, GRUPOS, grupoDaRotina, grupoDe, setExGroup, planForDay, setDayExtra, deleteWeight, deleteWorkout, exerciseHistory, fitOf, goalStatus, knownExercises, lastSets, logWeight,
+  rascunhoChave, seriesFaltando, parecidosCom, renomearExercicio, nomeOcupado, trocarNoTreino, recuperarNomes, validas, alvosOf, aguaOf, feitoNaSemana, fmtAgua, mesmoEx, juntarVarios, seriesDoExercicio, agrupar, buildIcs, deleteRoutine, GRUPOS, grupoDaRotina, grupoDe, setExGroup, planForDay, setDayExtra, deleteWeight, deleteWorkout, exerciseHistory, fitOf, goalStatus, knownExercises, lastSets, logWeight,
   recordsOf, saveRoutine, saveWorkout, setTrainingDay, setTrainingTime, SUGESTOES, weekStats, weeklyVolume, weightTrend, WEEKDAYS,
 } from "@/lib/life";
-import { update, useData } from "@/lib/store";
+import { getData, parseBackup, update, useData } from "@/lib/store";
 import type { Cardio, Routine, Workout } from "@/lib/types";
 import { Bars3D, BarsChart, MiniTrend, TrendChart } from "./charts";
 import CalendarioTreino from "./CalendarioTreino";
+import CorridaAba from "./Corrida";
+import { corridasOf, gerarPlano, planoDe, proximaSessao } from "@/lib/corrida";
 import { RingTile } from "./Destaques";
 import { AguaCard, MetasSemana, PesoLevantado, PesoResumo } from "./Habitos";
 import { LinhaEquivalencia } from "./Equivalencia";
 import { fmtPeso } from "@/lib/pesos";
-import { act, Button, Card, Progress, Section, Segmented, Sheet, Title, toast } from "./ui";
+import { act, Button, Card, FilePick, Progress, Section, Segmented, Sheet, Title, toast } from "./ui";
 
-type Aba = "hoje" | "progresso" | "plano";
+type Aba = "hoje" | "corrida" | "progresso" | "plano";
 const parse = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
 const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 const num = (v: number, max = 1) => v.toLocaleString("pt-BR", { maximumFractionDigits: max });
@@ -33,9 +35,10 @@ export default function Treino() {
     <div>
       <Title>Treino</Title>
       <div className="sticky top-0 z-20 -mx-4 px-4 pt-1 pb-2 bg-bg" style={{ paddingTop: "max(4px, env(safe-area-inset-top))" }}>
-        <Segmented value={aba} onChange={troca} options={[{ value: "hoje", label: "Hoje" }, { value: "progresso", label: "Progresso" }, { value: "plano", label: "Plano" }]} />
+        <Segmented value={aba} onChange={troca} options={[{ value: "hoje", label: "Hoje" }, { value: "corrida", label: "Corrida" }, { value: "progresso", label: "Progresso" }, { value: "plano", label: "Plano" }]} />
       </div>
-      {aba === "hoje" && <Hoje />}
+      {aba === "hoje" && <Hoje onCorrida={() => troca("corrida")} />}
+      {aba === "corrida" && <CorridaAba />}
       {aba === "progresso" && <Progresso />}
       {aba === "plano" && <Plano />}
     </div>
@@ -44,7 +47,7 @@ export default function Treino() {
 
 // ---------- hoje ----------
 
-function Hoje() {
+function Hoje({ onCorrida }: { onCorrida: () => void }) {
   const d = useData();
   const f = fitOf(d);
   const hoje = localDay();
@@ -67,6 +70,7 @@ function Hoje() {
   return (
     <>
       <PainelDoTreino />
+      <CorridaDeHoje onAbrir={onCorrida} />
       <Card className={semRotinas ? "mt-3" : "mt-3"}>
         <div className="text-[13px] text-ink3">{WEEKDAYS[wd]}, {dataBR(hoje).slice(0, 5)}</div>
         {feitoHoje ? (
@@ -191,9 +195,27 @@ function Hoje() {
   );
 }
 
+/** Nos dias do plano de corrida, o treino de hoje avisa e leva para a aba Corrida. */
+function CorridaDeHoje({ onAbrir }: { onAbrir: () => void }) {
+  const d = useData();
+  const hoje = localDay();
+  const p = planoDe(d);
+  if (!p.inicio || !p.prova) return null;
+  const s = proximaSessao(gerarPlano(p.inicio, p.prova, p.dias).semanas, hoje);
+  if (!s || s.date !== hoje) return null;
+  const feita = corridasOf(d).some((c) => c.date === hoje);
+  return (
+    <Card className="mt-3" onClick={onAbrir}>
+      <div className="text-[13px] text-ink3">Hoje também é dia de corrida ›</div>
+      <div className={`font-semibold ${feita ? "text-ok" : ""}`}>{feita ? "✓ " : "🏃 "}{s.titulo}</div>
+      {!feita && <div className="text-[12px] text-ink3">A corrida já conta como o cardio do dia.</div>}
+    </Card>
+  );
+}
+
 // ---------- registrar treino ----------
 
-type Bloco = { ex: string; sets: { kg: string; reps: string }[] };
+type Bloco = { ex: string; sets: { kg: string; reps: string; aq?: boolean }[] };
 
 function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routineId?: string; exercicios?: string[]; onClose: () => void }) {
   const d = useData();
@@ -213,7 +235,7 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
   const [blocos, setBlocos] = useState<Bloco[]>(() => {
     if (w) {
       const ex = [...new Set([...w.sets.map((s) => s.ex), ...(w.pend ?? [])])];
-      return ex.map((e) => ({ ex: e, sets: w.sets.some((s) => s.ex === e) ? w.sets.filter((s) => s.ex === e).map((s) => ({ kg: String(s.kg).replace(".", ","), reps: String(s.reps) })) : preencher(d, e) }));
+      return ex.map((e) => ({ ex: e, sets: w.sets.some((s) => s.ex === e) ? w.sets.filter((s) => s.ex === e).map(paraCampo) : preencher(d, e) }));
     }
     // treino começado e não salvo: volta como estava (o mesmo dia e a mesma rotina)
     if (!chaveRascunho) return livre ? [] : (exercicios ?? []).map((e) => ({ ex: e, sets: preencher(d, e) }));
@@ -240,17 +262,18 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
   }, [blocos]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (i: number, j: number, p: Partial<Bloco["sets"][number]>) =>
     setBlocos(blocos.map((b, x) => (x !== i ? b : { ...b, sets: b.sets.map((s, y) => (y === j ? { ...s, ...p } : s)) })));
-  const total = blocos.reduce((a, b) => a + b.sets.filter((s) => parse(s.reps) > 0).length, 0);
+  const total = blocos.reduce((a, b) => a + validas(b.sets).filter((s) => parse(s.reps) > 0).length, 0);
+  const aquec = blocos.reduce((a, b) => a + b.sets.filter((s) => s.aq && parse(s.reps) > 0).length, 0);
   const temCardio = Number.isFinite(parse(cMin)) && parse(cMin) > 0;
   const kgTreino = blocos.reduce((a, b) => a + b.sets.reduce((s, x) => { const v = parse(x.kg || "0") * Math.round(parse(x.reps)); return s + (v > 0 ? v : 0); }, 0), 0);
   // treino novo não guarda rascunho: antes de fechar com séries anotadas, confirma
   const fechar = () => {
-    if (!w && !chaveRascunho && total > 0 && !window.confirm("Fechar sem salvar? As séries anotadas neste treino serão perdidas.")) return;
+    if (!w && !chaveRascunho && total + aquec > 0 && !window.confirm("Fechar sem salvar? As séries anotadas neste treino serão perdidas.")) return;
     onClose();
   };
 
   function salvar() {
-    const sets = blocos.flatMap((b) => b.sets.map((s) => ({ ex: b.ex, kg: parse(s.kg || "0"), reps: Math.round(parse(s.reps)) })).filter((s) => s.reps > 0 && Number.isFinite(s.kg)));
+    const sets = blocos.flatMap((b) => b.sets.map((s) => ({ ex: b.ex, kg: parse(s.kg || "0"), reps: Math.round(parse(s.reps)), ...(s.aq ? { aq: true } : {}) })).filter((s) => s.reps > 0 && Number.isFinite(s.kg)));
     if (!sets.length && !temCardio && !blocos.length) return;
     try { if (chaveRascunho) localStorage.removeItem(chaveRascunho); } catch { /* ok */ }
     const pend = !rotId ? [] : blocos.filter((b) => !sets.some((s) => s.ex === b.ex)).map((b) => b.ex);
@@ -294,19 +317,25 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
               <button className="text-ink3 text-[13px] px-1" onClick={() => setBlocos(blocos.filter((_, x) => x !== i))}>tirar</button>
             </div>
             <div className="text-[12px] text-ink3 mb-2">
-              {ult ? `última vez (${dataBR(ult.date).slice(0, 5)}): ${ult.sets.map((s) => `${num(s.kg)}×${s.reps}`).join(", ")}` : "primeira vez"}
+              {ult ? `última vez (${dataBR(ult.date).slice(0, 5)}): ${ult.sets.map((s) => `${num(s.kg)}×${s.reps}${s.aq ? " (aq.)" : ""}`).join(", ")}` : "primeira vez"}
             </div>
-            <div className="grid grid-cols-[28px_1fr_1fr_28px] gap-2 items-center">
+            <div className="grid grid-cols-[24px_1fr_1fr_40px_24px] gap-2 items-center">
               {b.sets.map((s, j) => (
                 <div key={j} className="contents">
-                  <span className="text-[13px] text-ink3 text-center">{j + 1}</span>
+                  <span className="text-[13px] text-ink3 text-center">{s.aq ? "A" : validas(b.sets.slice(0, j + 1)).length}</span>
                   <input inputMode="decimal" className="num text-center !px-1" placeholder="kg" value={s.kg} onChange={(e) => set(i, j, { kg: e.target.value })} aria-label={`Carga da série ${j + 1}`} />
                   <input inputMode="numeric" className="num text-center !px-1" placeholder="reps" value={s.reps} onChange={(e) => set(i, j, { reps: e.target.value })} aria-label={`Repetições da série ${j + 1}`} />
+                  <button type="button" aria-pressed={!!s.aq} aria-label={`Série ${j + 1} é aquecimento`} onClick={() => set(i, j, { aq: !s.aq })}
+                    className={`h-9 rounded-xl text-[12px] font-semibold ${s.aq ? "bg-ok text-[#031a14]" : "bg-fill text-ink3"}`}>Aq</button>
                   <button className="text-ink3" aria-label="Tirar série" onClick={() => setBlocos(blocos.map((x, y) => (y === i ? { ...x, sets: x.sets.filter((_, z) => z !== j) } : x)))}>×</button>
                 </div>
               ))}
             </div>
-            <Button className="w-full mt-2 !h-9" onClick={() => setBlocos(blocos.map((x, y) => (y === i ? { ...x, sets: [...x.sets, { ...(x.sets[x.sets.length - 1] ?? { kg: "", reps: "" }) }] } : x)))}>+ série</Button>
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <Button className="!h-9" onClick={() => setBlocos(blocos.map((x, y) => { if (y !== i) return x; const u = x.sets[x.sets.length - 1]; return { ...x, sets: [...x.sets, { kg: u?.kg ?? "", reps: u?.reps ?? "" }] }; }))}>+ série</Button>
+              <Button className="!h-9" onClick={() => setBlocos(blocos.map((x, y) => (y === i ? { ...x, sets: [{ kg: "", reps: "", aq: true }, ...x.sets] } : x)))}>+ aquecimento</Button>
+            </div>
+            <p className="text-[11px] text-ink3 mt-1">Aq marcado = aquecimento, não conta nas séries da semana.</p>
           </div>
         );
       })}
@@ -347,27 +376,21 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
       )}
       <div className="sticky bottom-0 bg-bg pt-2 pb-1 flex gap-2">
         {w && <Button tone="danger" className="flex-1" onClick={() => { act("Treino apagado", (dd) => deleteWorkout(dd, w.id)); onClose(); }}>Apagar</Button>}
-        <Button tone="primary" className="flex-[2]" disabled={!total && !temCardio && !blocos.length} onClick={salvar}>Salvar {total ? `· ${total} séries` : temCardio ? "· cardio" : ""}</Button>
+        <Button tone="primary" className="flex-[2]" disabled={!total && !temCardio && !blocos.length} onClick={salvar}>Salvar {total ? `· ${contaSeries(total)}` : temCardio ? "· cardio" : ""}{aquec ? ` + ${aquec} aq.` : ""}</Button>
       </div>
-      {renomear && <ExercicioSheet nome={renomear} onClose={() => setRenomear(null)}
-        onRenomeado={(novo) => setBlocos((bs) => {
-          // o mesmo nome pode já estar neste treino: as séries se juntam
-          const out: Bloco[] = [];
-          for (const x of bs.map((y) => (mesmoEx(y.ex, renomear) ? { ...y, ex: novo } : y))) {
-            const ja = out.find((o) => mesmoEx(o.ex, x.ex));
-            if (ja) ja.sets = [...ja.sets, ...x.sets]; else out.push({ ...x });
-          }
-          return out;
-        })} />}
+      {renomear && <ExercicioSheet nome={renomear} onClose={() => setRenomear(null)} noTreino={blocos.map((b) => b.ex)}
+        onRenomeado={(novo) => setBlocos((bs) => trocarNoTreino(bs, renomear, novo))} />}
       {add && <EscolherExercicio grupo={grupoAdd} onPick={(ex) => { setBlocos([...blocos, { ex, sets: preencher(d, ex) }]); setAdd(false); }} onClose={() => setAdd(false)} />}
     </Sheet>
   );
 }
 
+const paraCampo = (s: { kg: number; reps: number; aq?: boolean }) => ({ kg: String(s.kg).replace(".", ","), reps: String(s.reps), ...(s.aq ? { aq: true } : {}) });
+
 /** Séries já preenchidas com o que você fez da última vez (ou 3 vazias). */
 function preencher(d: ReturnType<typeof useData>, ex: string): Bloco["sets"] {
   const u = lastSets(d, ex);
-  return u ? u.sets.map((s) => ({ kg: String(s.kg).replace(".", ","), reps: String(s.reps) })) : [1, 2, 3].map(() => ({ kg: "", reps: "" }));
+  return u ? u.sets.map(paraCampo) : [1, 2, 3].map(() => ({ kg: "", reps: "" }));
 }
 
 function EscolherExercicio({ onPick, onClose, grupo }: { onPick: (ex: string) => void; onClose: () => void; grupo?: string }) {
@@ -382,27 +405,21 @@ function EscolherExercicio({ onPick, onClose, grupo }: { onPick: (ex: string) =>
     <Sheet open onClose={onClose} title="Exercício">
       {grupo && <div className="text-[13px] text-ink3 px-1 mb-2">Mostrando só {grupo}.</div>}
       <input autoFocus placeholder="Buscar ou escrever um novo" value={q} onChange={(e) => setQ(e.target.value)} className="mb-3" />
-      {q.trim() && parecidos.length > 0 && !meus.concat(outros).some((x) => x.toLowerCase() === q.trim().toLowerCase()) && (
-        <div className="card p-3 mb-3">
-          <div className="font-semibold mb-1">“{q.trim()}” é o mesmo exercício que algum destes?</div>
-          {parecidos.map((p) => (
-            <div key={p} className="py-2 border-t border-line first:border-t-0">
-              <div className="mb-1.5">{p}</div>
-              <div className="grid grid-cols-2 gap-2">
-                <Button tone="primary" className="!h-9" onClick={() => onPick(p)}>É o mesmo, usar este</Button>
-                <Button className="!h-9" onClick={() => update((dd) => marcarDistintos(dd, q.trim(), p))}>São diferentes</Button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-      {q.trim() && !parecidos.length && !meus.concat(outros).some((x) => x.toLowerCase() === q.trim().toLowerCase()) && (
+      {q.trim() && !meus.concat(outros).some((x) => x.toLowerCase() === q.trim().toLowerCase()) && (
         <div className="card p-3 mb-3">
           <div className="text-[13px] text-ink3 mb-1">Grupo muscular de “{q.trim()}”</div>
           <select value={gNovo || grupoDe(d, q.trim())} onChange={(e) => setGNovo(e.target.value)} className="mb-2">
             {GRUPOS.map((g) => <option key={g}>{g}</option>)}
           </select>
-          <Button tone="primary" className="w-full" onClick={() => { const x = q.trim(), g = gNovo || grupoDe(d, x); update((dd) => setExGroup(dd, x, g)); onPick(x); }}>Criar e usar</Button>
+          <Button tone="primary" className="w-full" onClick={() => { const x = q.trim(), g = gNovo || grupoDe(d, x); update((dd) => setExGroup(dd, x, g)); onPick(x); }}>Criar “{q.trim()}”</Button>
+          {parecidos.length > 0 && (
+            <>
+              <div className="text-[13px] text-ink3 mt-3 mb-1">Ou use um parecido que já existe:</div>
+              <div className="flex flex-wrap gap-2">
+                {parecidos.map((p) => <button key={p} className="rounded-full bg-fill px-3 py-1.5 text-[14px]" onClick={() => onPick(p)}>{p}</button>)}
+              </div>
+            </>
+          )}
         </div>
       )}
       {[["Os seus", filtra(meus)], ["Sugestões", filtra(outros)]].map(([titulo, lista]) => (lista as string[]).length > 0 && (
@@ -649,6 +666,7 @@ function MeusExercicios() {
       )}
       {confirmar && escolhidos.length >= 2 && <JuntarSheet nomes={escolhidos} onClose={() => setConfirmar(false)} onFeito={sair} />}
       {aberto && <ExercicioSheet nome={aberto} onClose={() => setAberto(null)} />}
+      <RecuperarNomes />
     </>
   );
 }
@@ -684,54 +702,74 @@ function JuntarSheet({ nomes, onClose, onFeito }: { nomes: string[]; onClose: ()
   );
 }
 
-/** Corrigir o nome e o grupo de um exercício. Se o nome novo já existe, os dois viram um só. */
-function ExercicioSheet({ nome, onClose, onRenomeado }: { nome: string; onClose: () => void; onRenomeado?: (novo: string) => void }) {
+/**
+ * Corrigir o nome e o grupo de um exercício. Aberto de dentro de um treino, o padrão é trocar só
+ * naquele treino. Juntar com outro exercício só acontece se você marcar.
+ */
+function ExercicioSheet({ nome, onClose, onRenomeado, noTreino }: { nome: string; onClose: () => void; onRenomeado?: (novo: string) => void; noTreino?: string[] }) {
   const d = useData();
   const [novo, setNovo] = useState(nome);
   const [grupo, setGrupo] = useState(grupoDe(d, nome));
+  const [mexeuGrupo, setMexeuGrupo] = useState(false);
+  const [escopo, setEscopo] = useState<"treino" | "tudo">(noTreino ? "treino" : "tudo");
+  const [juntar, setJuntar] = useState(false);
   const limpo = novo.trim();
-  const outro = knownExercises(d).find((e) => mesmoEx(e, limpo) && !mesmoEx(e, nome));
+  const existente = knownExercises(d).find((e) => mesmoEx(e, limpo) && !mesmoEx(e, nome));
+  const outro = nomeOcupado(d, nome, limpo);
+  const repetido = escopo === "treino" && !!noTreino?.some((e) => mesmoEx(e, limpo) && !mesmoEx(e, nome));
+  function salvar() {
+    const final = existente ?? limpo;
+    const grupoVale = mexeuGrupo || !existente;
+    if (escopo === "treino") {
+      if (grupoVale) update((dd) => setExGroup(dd, final, grupo));
+      if (final !== nome) toast("Troquei só neste treino. Toque em Salvar para guardar");
+    } else {
+      act(final === nome ? "Exercício salvo" : `Agora é “${final}”`, (dd) => {
+        const out = renomearExercicio(dd, nome, final, juntar);
+        return grupoVale ? setExGroup(out, final, grupo) : out;
+      });
+    }
+    if (final !== nome) onRenomeado?.(final);
+    onClose();
+  }
   return (
     <Sheet open onClose={onClose} title="Editar exercício">
       <label className="block mb-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Nome</span>
-        <input value={novo} onChange={(e) => setNovo(e.target.value)} /></label>
+        <input value={novo} onChange={(e) => { setNovo(e.target.value); setJuntar(false); }} /></label>
       <label className="block mb-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Grupo muscular</span>
-        <select value={grupo} onChange={(e) => setGrupo(e.target.value)}>{GRUPOS.map((g) => <option key={g}>{g}</option>)}</select></label>
-      {outro && <div className="text-[13px] text-alert px-1 mb-3">Já existe “{outro}”. Ao salvar, os dois viram um só, com o histórico junto.</div>}
-      <Button tone="primary" className="w-full" disabled={!limpo} onClick={() => {
-        const final = outro ?? limpo;
-        act(final === nome ? "Exercício salvo" : `Agora é “${final}”`, (dd) => setExGroup(final === nome ? dd : juntarExercicios(dd, nome, final), final, grupo));
-        onRenomeado?.(final);
-        onClose();
-      }}>Salvar</Button>
+        <select value={grupo} onChange={(e) => { setGrupo(e.target.value); setMexeuGrupo(true); }}>{GRUPOS.map((g) => <option key={g}>{g}</option>)}</select></label>
+      {noTreino && (
+        <div className="mb-3">
+          <Segmented value={escopo} onChange={setEscopo} options={[{ value: "treino", label: "Só neste treino" }, { value: "tudo", label: "Histórico inteiro" }]} />
+          <p className="text-[13px] text-ink3 px-1 mt-1">{escopo === "treino" ? "Os outros treinos continuam como estão." : "Muda em todos os treinos e rotinas."}</p>
+        </div>
+      )}
+      {repetido && <div className="text-[13px] text-alert px-1 mb-3">Este treino já tem “{existente}”: as séries dos dois ficam juntas neste treino.</div>}
+      {escopo === "tudo" && outro && (
+        <label className="flex items-start gap-3 card p-3 mb-3">
+          <input type="checkbox" checked={juntar} onChange={(e) => setJuntar(e.target.checked)} className="!w-5 !h-5 shrink-0 mt-0.5 accent-[var(--meu)]" />
+          <span className="text-[14px]">Já existe “{outro}”. Marque para juntar os dois num só (o histórico se mistura).</span>
+        </label>
+      )}
+      <Button tone="primary" className="w-full" disabled={!limpo || (escopo === "tudo" && !!outro && !juntar)} onClick={salvar}>Salvar</Button>
     </Sheet>
   );
 }
 
-/** Exercícios de nome parecido (de qualquer grupo): você escolhe juntar ou manter separados. */
-function ParecidosCard() {
-  const d = useData();
-  const pares = paresParecidos(d);
-  if (!pares.length) return null;
+/** Para quem teve exercícios juntados sem querer: volta os nomes a partir de um backup de antes. */
+function RecuperarNomes() {
   return (
-    <>
-      <Section>Nomes parecidos</Section>
-      <div className="text-[13px] text-ink3 px-1 mb-2">Estes exercícios têm nomes parecidos. Se forem o mesmo, junte: o histórico e as rotinas passam para um só nome.</div>
-      <div className="flex flex-col gap-3">
-        {pares.slice(0, 6).map(([a, b]) => (
-          <Card key={a + b}>
-            <div className="text-[15px]">{a}</div>
-            <div className="text-[15px] text-ink2">{b}</div>
-            <div className="grid grid-cols-2 gap-2 mt-2">
-              <Button tone="primary" className="!h-9" onClick={() => act(`Juntei em “${a}”`, (dd) => juntarExercicios(dd, b, a))}>Juntar em “{a.length > 14 ? a.slice(0, 13) + "…" : a}”</Button>
-              <Button className="!h-9" onClick={() => act("Mantive separados", (dd) => marcarDistintos(dd, a, b))}>São diferentes</Button>
-            </div>
-            <button className="text-link text-[13px] font-semibold mt-2" onClick={() => act(`Juntei em “${b}”`, (dd) => juntarExercicios(dd, a, b))}>Ou juntar em “{b}”</button>
-          </Card>
-        ))}
-        {pares.length > 6 && <div className="text-[12px] text-ink3 px-1">Mais {pares.length - 6} depois que você resolver estes.</div>}
-      </div>
-    </>
+    <div className="mt-3 px-1">
+      <p className="text-[13px] text-ink3 mb-2">Exercícios que se juntaram sem querer? Com um backup de antes, os nomes voltam. Nada mais muda.</p>
+      <FilePick accept=".json,application/json" label="Recuperar nomes de um backup" className="w-full" onFile={async (f) => {
+        try {
+          const { data: antigo } = parseBackup(await f.text());
+          const r = recuperarNomes(getData(), antigo);
+          if (r.data === getData()) { toast("Esse backup não tem nomes diferentes dos de agora"); return; }
+          act(`Nomes recuperados em ${r.treinos} treino${r.treinos === 1 ? "" : "s"}`, (dd) => recuperarNomes(dd, antigo).data);
+        } catch (e) { toast(e instanceof Error ? e.message : "Não consegui ler o arquivo"); }
+      }} />
+    </div>
   );
 }
 
@@ -771,7 +809,6 @@ function Plano() {
 
       <MeusExercicios />
 
-      <ParecidosCard />
 
       <Section>Rotinas</Section>
       <div className="card px-4">

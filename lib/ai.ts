@@ -75,3 +75,44 @@ export function erroAmigavel(status: number, corpo: string): string {
 /** **negrito** e listas simples do Gemini viram texto limpo. */
 export const limparMarkdown = (t: string) =>
   t.replace(/^\s*[*-]\s+/gm, "• ").replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/gm, "").replace(/`/g, "");
+
+// ---------- ler prints do Strava ----------
+
+const PEDIDO_STRAVA = [
+  "As imagens são capturas de tela de uma única corrida no Strava (ou app parecido).",
+  "Responda só com JSON: {\"data\":\"AAAA-MM-DD ou null\",\"distanciaKm\":número,\"tempo\":\"h:mm:ss ou mm:ss (tempo em movimento)\",",
+  "\"parciais\":[\"ritmo m:ss de cada km, em ordem, incluindo o último km incompleto\"],\"elevacaoM\":número ou null,\"fcMedia\":número ou null}.",
+  "Não invente: o que não aparecer na imagem vira null (ou lista vazia). Se houver tabela de parciais, copie linha a linha.",
+].join(" ");
+
+/** Manda os prints para o Gemini com a sua chave e devolve o JSON lido (conferido depois em conferirStrava). */
+export async function lerStrava(imagens: { mime: string; base64: string }[], hoje: string): Promise<unknown> {
+  const { key, model } = aiConfig();
+  if (!key) throw new Error("Falta a chave do Gemini.");
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 60000);
+  let r: Response;
+  try {
+    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: `${PEDIDO_STRAVA} Hoje é ${hoje}.` }, ...imagens.map((i) => ({ inlineData: { mimeType: i.mime, data: i.base64 } }))] }],
+        generationConfig: { temperature: 0, responseMimeType: "application/json" },
+      }),
+      signal: ctl.signal,
+    });
+  } catch {
+    throw new Error("Sem conexão com o Gemini. Confira a internet e tente de novo.");
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!r.ok) throw new Error(erroAmigavel(r.status, await r.text().catch(() => "")));
+  const j = await r.json();
+  const txt: string = (j?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
+  try {
+    return JSON.parse(txt.replace(/^```(json)?|```$/gm, "").trim());
+  } catch {
+    throw new Error("Não consegui entender a leitura. Tente um print mais nítido ou anote na mão.");
+  }
+}

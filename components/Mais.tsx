@@ -164,7 +164,7 @@ export default function Mais({ goReview, goCdb }: { goReview: () => void; goCdb:
         </div>
       </Card>
       <p className="text-[13px] text-ink3 text-center mt-8 mb-2 px-6">
-        Seus dados ficam só neste aparelho e nenhuma IA é usada. Da internet vem só a taxa do CDI (Banco Central).
+        Seus dados ficam só neste aparelho. Pela internet: CDI (Banco Central), cotação de cripto, imagens de satélite dos mapas e, só se você usar, o Gemini (assistente e prints do Strava).
       </p>
       </>}
 

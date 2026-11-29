@@ -17,6 +17,7 @@ npm run build      # gera o site estático em out/
 - **Dados:** um único objeto (`lib/types.ts`) guardado em `localStorage`. O backup em `.json` leva tudo.
 - **PDF do banco** é lido no próprio aparelho com pdf.js. Nada é enviado.
 - **CDI** do Banco Central é a única coisa que vem da internet automaticamente (só a taxa).
+- **Corrida:** plano do zero à meia maratona, registro por print do Strava (Gemini) ou na mão, ritmo de cada km no mapa de satélite, percursos de Brasília e percurso desenhado por você.
 - **Assistente (opcional):** usa a chave do Gemini que você cola no app. A chave fica só no aparelho e fora do backup.
 - **Sem dados pessoais no código.** Nome, nascimento, metas e treino entram por um arquivo `.json` importado em Mais > Dados.
 

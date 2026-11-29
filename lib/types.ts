@@ -1,5 +1,6 @@
 import type { SpecialExpense } from "./projections";
 import type { CustomCat } from "./categories";
+import type { Percurso } from "./percursos";
 
 export interface Tx {
   id: string;
@@ -156,12 +157,31 @@ export interface Workout {
   routineId?: string;
   note?: string;
   cardio?: Cardio; // o que você fez de cardio
-  sets: { ex: string; kg: number; reps: number }[];
+  sets: { ex: string; kg: number; reps: number; aq?: boolean }[]; // aq = aquecimento: não conta como série válida
   nome?: string; // nome do treino quando a rotina dele não existe mais
   pend?: string[]; // exercícios do treino que ainda não têm série anotada (continuam ali ao editar)
 }
 /** O que muda num dia da semana em relação à rotina (ex.: sábado com ênfase em ombro). */
 export interface DayExtra { focus?: string; minutes?: number; cardio?: Cardio; extra?: string[] }
+
+export interface Corrida {
+  id: string;
+  date: string;
+  km: number;
+  seg: number; // tempo em movimento, em segundos
+  parciais?: number[]; // ritmo (segundos por km) de cada km; o último pode ser um km incompleto
+  percursoId?: string;
+  elev?: number; // ganho de elevação, m
+  fc?: number; // batimentos médios
+  nota?: string;
+}
+export interface PlanoCorrida {
+  inicio?: string; // quando o plano começou
+  prova?: string; // dia da meia maratona
+  dias?: number[]; // dias da semana de corrida (0 domingo)
+  destinos?: { nome: string; km: number }[];
+  semSatelite?: boolean;
+}
 
 /** Treino: peso, agenda da semana, rotinas e o que você fez em cada dia. */
 export interface Fit {
@@ -170,7 +190,9 @@ export interface Fit {
   dayExtra?: Record<string, DayExtra>; // ajustes de cada dia (ênfase, tempo, cardio, exercícios a mais)
   semPredefinidos?: boolean; // os treinos pré-definidos antigos já foram tirados
   coisas?: Coisa[]; // comparações de peso que você criou
-  exDistintos?: string[]; // pares de exercícios de nome parecido que você disse que são diferentes ("a|b")
+  corridas?: Corrida[];
+  percursos?: Percurso[]; // percursos que você desenhou
+  corrida?: PlanoCorrida; // prova, dias de corrida e comparações de distância
   exGroups?: Record<string, string>; // grupo muscular dos exercícios que você criou
   agua?: Agua; // meta de água e o que você bebeu
   alvos?: Alvos; // metas semanais de cardio e de séries por grupo muscular

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { daysInMonth, localDay, monthName, shiftMonth } from "@/lib/format";
-import { aguaOf, exerciciosDoTreino, fmtAgua, resumoDoDia, WEEKDAYS } from "@/lib/life";
+import { aguaOf, exerciciosDoTreino, fmtAgua, resumoDoDia, validas, WEEKDAYS } from "@/lib/life";
+import { fmtKm, fmtPace, fmtTempo, pace } from "@/lib/corrida";
 import { useData } from "@/lib/store";
 import type { Workout } from "@/lib/types";
 import { LinhaEquivalencia } from "./Equivalencia";
@@ -51,6 +52,7 @@ export default function CalendarioTreino({ onClose, onEditar }: { onClose: () =>
                 estado === "feito" ? "bg-ok text-[#031a14]" : estado === "perdido" ? "border-2 border-alert text-alert" : estado === "falta" ? "border-2 border-meu text-meu" : "bg-fill text-ink2"
               } ${sel ? "ring-2 ring-offset-2 ring-[var(--ink)]" : ""} ${x.hoje ? "underline underline-offset-4" : ""}`}>
               {iso.slice(8).replace(/^0/, "")}
+              {x.corridas.length > 0 && <span className="absolute -top-1 -right-0.5 text-[12px]" aria-label="correu">🏃</span>}
               {x.aguaMl > 0 && <span className="absolute bottom-0.5 w-1 h-1 rounded-full bg-[var(--s1)]" aria-hidden />}
             </button>
           );
@@ -61,6 +63,7 @@ export default function CalendarioTreino({ onClose, onEditar }: { onClose: () =>
         <span><b className="text-meu">○</b> previsto</span>
         <span><b className="text-alert">○</b> perdeu</span>
         <span><b className="text-[var(--s1)]">•</b> bebeu água</span>
+        <span>🏃 correu</span>
       </div>
 
       <Card>
@@ -70,6 +73,10 @@ export default function CalendarioTreino({ onClose, onEditar }: { onClose: () =>
           <div className="flex justify-between text-[14px]"><span className="text-ink2">Água</span><span className="font-semibold">{fmtAgua(r.aguaMl)} de {fmtAgua(agua.metaMl)}</span></div>
           <div className="mt-1"><Progress value={Math.min(r.aguaMl, agua.metaMl)} max={agua.metaMl} color="var(--meu)" /></div>
         </div>
+
+        {r.corridas.map((c) => (
+          <div key={c.id} className="mt-3 text-[14px]"><span className="text-ink2">🏃 Corrida</span> <b>{fmtKm(c.km)}</b> em {fmtTempo(c.seg)} · {fmtPace(pace(c))}</div>
+        ))}
 
         <div className="mt-4">
           <div className="text-[14px] text-ink2 mb-1">Treino</div>
@@ -86,14 +93,14 @@ export default function CalendarioTreino({ onClose, onEditar }: { onClose: () =>
               <div key={w.id} className="mb-3 last:mb-0">
                 <div className="flex justify-between text-[14px]">
                   <span className="font-semibold">{rot?.name ?? w.nome ?? "Treino livre"}</span>
-                  <span className="text-ink3">{w.sets.length} séries · {num(w.sets.reduce((a, s) => a + s.kg * s.reps, 0))} kg</span>
+                  <span className="text-ink3">{validas(w.sets).length} séries · {num(w.sets.reduce((a, s) => a + s.kg * s.reps, 0))} kg</span>
                 </div>
                 <LinhaEquivalencia kg={w.sets.reduce((a, s) => a + s.kg * s.reps, 0)} className="block text-[13px] text-ink2" />
                 <div className="divide-y divide-line mt-1">
                   {exs.map((e) => (
                     <div key={e.ex} className="py-1.5 text-[14px]">
                       <div>{e.ex}</div>
-                      <div className="text-[12px] text-ink3">{e.sets.length ? e.sets.map((s) => `${num(s.kg)} kg × ${s.reps}`).join("  ·  ") : "sem série anotada"}</div>
+                      <div className="text-[12px] text-ink3">{e.sets.length ? e.sets.map((s) => `${num(s.kg)} kg × ${s.reps}${s.aq ? " (aq.)" : ""}`).join("  ·  ") : "sem série anotada"}</div>
                     </div>
                   ))}
                 </div>

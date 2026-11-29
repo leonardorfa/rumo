@@ -205,16 +205,20 @@ export const est1RM = (kg: number, reps: number) => (reps <= 1 ? kg : kg * (1 + 
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
+const semEx = ({ kg, reps, aq }: Workout["sets"][number]) => (aq ? { kg, reps, aq } : { kg, reps });
+/** Séries que contam (aquecimento fica de fora). */
+export const validas = <T extends { aq?: boolean }>(sets: T[]): T[] => sets.filter((s) => !s.aq);
+
 /** O que você fez na última vez que treinou esse exercício (antes de `antesDe`). */
-export function lastSets(d: Data, ex: string, antesDe?: string): { date: string; sets: { kg: number; reps: number }[] } | null {
+export function lastSets(d: Data, ex: string, antesDe?: string): { date: string; sets: { kg: number; reps: number; aq?: boolean }[] } | null {
   const w = [...fitOf(d).workouts].reverse().find((x) => (!antesDe || x.date < antesDe) && x.sets.some((s) => norm(s.ex) === norm(ex)));
-  return w ? { date: w.date, sets: w.sets.filter((s) => norm(s.ex) === norm(ex)).map(({ kg, reps }) => ({ kg, reps })) } : null;
+  return w ? { date: w.date, sets: w.sets.filter((s) => norm(s.ex) === norm(ex)).map(semEx) } : null;
 }
 
 /** Evolução de um exercício: melhor série (1RM estimado), maior carga e volume de cada treino. */
 export function exerciseHistory(d: Data, ex: string) {
   return fitOf(d).workouts.flatMap((w) => {
-    const ss = w.sets.filter((s) => norm(s.ex) === norm(ex));
+    const ss = validas(w.sets).filter((s) => norm(s.ex) === norm(ex));
     if (!ss.length) return [];
     return [{
       date: w.date,
@@ -231,8 +235,8 @@ export function recordsOf(d: Data, w: Workout): string[] {
   const antes = fitOf(d).workouts.filter((x) => x.date < w.date && x.id !== w.id);
   const out: string[] = [];
   for (const ex of [...new Set(w.sets.map((s) => s.ex))]) {
-    const prev = Math.max(0, ...antes.flatMap((x) => x.sets.filter((s) => norm(s.ex) === norm(ex)).map((s) => s.kg)));
-    const hoje = Math.max(...w.sets.filter((s) => norm(s.ex) === norm(ex)).map((s) => s.kg));
+    const prev = Math.max(0, ...antes.flatMap((x) => validas(x.sets).filter((s) => norm(s.ex) === norm(ex)).map((s) => s.kg)));
+    const hoje = Math.max(0, ...validas(w.sets).filter((s) => norm(s.ex) === norm(ex)).map((s) => s.kg));
     if (prev > 0 && hoje > prev) out.push(ex);
   }
   return out;
@@ -280,7 +284,7 @@ export function weeklyVolume(d: Data, n = 8, now = new Date()) {
   });
 }
 
-export const GRUPOS = ["Peito", "Ombro", "Tríceps", "Costas", "Bíceps", "Perna", "Abdômen", "Outros"] as const;
+export const GRUPOS = ["Peito", "Ombro", "Tríceps", "Costas", "Bíceps", "Perna", "Outros"] as const;
 // Ordem importa: "crucifixo inverso" é ombro, então vem antes de "crucifixo".
 const REGRAS: [RegExp, string][] = [
   [/inverso|ombro|desenvolvimento|eleva[cç][aã]o|face pull|encolhimento/i, "Ombro"],
@@ -289,17 +293,16 @@ const REGRAS: [RegExp, string][] = [
   [/supino|crucifixo|peck|flex[aã]o de bra|peito|voador/i, "Peito"],
   [/puxada|remada|barra fixa|pulldown|costas|serrote|levantamento terra/i, "Costas"],
   [/leg|cadeira|agachamento|panturrilha|stiff|afundo|g[eê]meos|gl[uú]teo|perna|avan[cç]o|hack/i, "Perna"],
-  [/abdominal|prancha|core|abd[oô]men/i, "Abdômen"],
 ];
 /** Grupo muscular de um exercício: o que você escolheu, senão pelo nome. */
 export function grupoDe(d: Data, ex: string): string {
   const mine = fitOf(d).exGroups?.[ex];
-  if (mine) return mine;
+  if (mine && mine !== "Abdômen") return mine;
   return REGRAS.find(([re]) => re.test(ex))?.[1] ?? "Outros";
 }
 /** Grupo de uma rotina: o escolhido, senão o que mais aparece nos exercícios. */
 export function grupoDaRotina(d: Data, r: Routine): string {
-  if (r.group) return r.group;
+  if (r.group && r.group !== "Abdômen") return r.group;
   const n = new Map<string, number>();
   for (const e of r.exercises) n.set(grupoDe(d, e), (n.get(grupoDe(d, e)) ?? 0) + 1);
   return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Outros";
@@ -328,7 +331,6 @@ export const SUGESTOES = [
   "Rosca Scott na máquina", "Rosca martelo", "Rosca direta", "Rosca alternada",
   // perna
   "Leg press", "Cadeira extensora", "Cadeira flexora", "Agachamento hack", "Agachamento livre", "Panturrilha no hack", "Panturrilha em pé", "Stiff",
-  "Abdominal",
 ];
 
 // ---------- agenda (.ics) ----------
@@ -490,8 +492,12 @@ export function buildAguaIcs(d: Data, now = new Date()): string {
  *   por semana por músculo, e Pelland et al. (2024, preprint) mostram retorno que cresce com o volume, cada vez menor.
  *   Bíceps e tríceps já trabalham nos exercícios de costas e peito, então precisam de menos séries diretas.
  */
-export const ALVOS_PADRAO = { objetivo: "recomposicao" as string, cardioMin: 150, series: { Peito: 12, Costas: 12, Ombro: 12, Bíceps: 10, Tríceps: 8, Perna: 12, Abdômen: 6 } as Record<string, number> };
-export const alvosOf = (d: Data) => ({ ...ALVOS_PADRAO, ...fitOf(d).alvos, series: { ...ALVOS_PADRAO.series, ...(fitOf(d).alvos?.series ?? {}) } });
+export const ALVOS_PADRAO = { objetivo: "recomposicao" as string, cardioMin: 150, series: { Peito: 12, Costas: 12, Ombro: 12, Bíceps: 10, Tríceps: 8, Perna: 12 } as Record<string, number> };
+export const alvosOf = (d: Data) => {
+  const series: Record<string, number> = { ...ALVOS_PADRAO.series, ...(fitOf(d).alvos?.series ?? {}) };
+  delete series["Abdômen"]; // metas salvas antes de tirar o abdômen
+  return { ...ALVOS_PADRAO, ...fitOf(d).alvos, series };
+};
 export const setAlvos = (d: Data, patch: Partial<NonNullable<Fit["alvos"]>>): Data => setFit(d, { alvos: { ...alvosOf(d), ...patch } });
 
 /** O que você já fez na semana (segunda a domingo): minutos de cardio e séries por grupo. */
@@ -499,8 +505,10 @@ export function feitoNaSemana(d: Data, hoje = localDay()) {
   const dias = weekDates(hoje);
   const ws = fitOf(d).workouts.filter((w) => w.date >= dias[0] && w.date <= dias[6]);
   const series: Record<string, number> = {};
-  for (const w of ws) for (const s of w.sets) series[grupoDe(d, s.ex)] = (series[grupoDe(d, s.ex)] ?? 0) + 1;
-  return { cardio: ws.reduce((a, w) => a + (w.cardio?.min ?? 0), 0), series };
+  for (const w of ws) for (const s of validas(w.sets)) series[grupoDe(d, s.ex)] = (series[grupoDe(d, s.ex)] ?? 0) + 1;
+  // a corrida conta como cardio da semana
+  const corrida = (fitOf(d).corridas ?? []).filter((c) => c.date >= dias[0] && c.date <= dias[6]).reduce((a, c) => a + c.seg / 60, 0);
+  return { cardio: Math.round(ws.reduce((a, w) => a + (w.cardio?.min ?? 0), 0) + corrida), series };
 }
 
 /** Peso total levantado (kg × repetições): hoje, semana, mês, ano e desde sempre. Só curiosidade. */
@@ -524,11 +532,13 @@ export function resumoDoDia(d: Data, iso: string, hoje = localDay()) {
   const treinos = fitOf(d).workouts.filter((w) => w.date === iso);
   const wd = new Date(t(iso)).getDay();
   const plano = planForDay(d, wd);
-  const series = treinos.reduce((a, w) => a + w.sets.length, 0);
+  const series = treinos.reduce((a, w) => a + validas(w.sets).length, 0);
+  const corridas = (fitOf(d).corridas ?? []).filter((c) => c.date === iso);
   const volume = Math.round(treinos.reduce((a, w) => a + w.sets.reduce((s, x) => s + x.kg * x.reps, 0), 0));
   return {
     iso, wd, treinos, plano, series, volume,
-    feito: treinos.length > 0,
+    corridas,
+    feito: treinos.length > 0, // academia; a corrida tem marca própria no calendário
     previsto: plano !== null,
     passou: iso < hoje,
     hoje: iso === hoje,
@@ -536,9 +546,9 @@ export function resumoDoDia(d: Data, iso: string, hoje = localDay()) {
   };
 }
 /** Os exercícios de um treino com as séries de cada um, na ordem em que foram feitos (os sem série vêm no fim). */
-export function exerciciosDoTreino(w: Workout): { ex: string; sets: { kg: number; reps: number }[] }[] {
+export function exerciciosDoTreino(w: Workout): { ex: string; sets: { kg: number; reps: number; aq?: boolean }[] }[] {
   const ordem = [...new Set([...w.sets.map((s) => s.ex), ...(w.pend ?? [])])];
-  return ordem.map((ex) => ({ ex, sets: w.sets.filter((s) => s.ex === ex).map(({ kg, reps }) => ({ kg, reps })) }));
+  return ordem.map((ex) => ({ ex, sets: w.sets.filter((s) => s.ex === ex).map(semEx) }));
 }
 
 // ---------- treino livre ----------
@@ -560,7 +570,7 @@ export function seriesFaltando(d: Data, hoje = localDay()) {
 
 /**
  * Cada objetivo muda os padrões de cardio e de séries. Base de séries é para peito, costas, ombro e perna;
- * braços e abdômen são proporcionais. Fontes e limites das evidências estão em `nota`.
+ * braços são proporcionais. Fontes e limites das evidências estão em `nota`.
  */
 export const OBJETIVOS = [
   { key: "bulking_limpo", nome: "Ganhar massa, limpo (bulking limpo)", cardioMin: 90, base: 12,
@@ -576,7 +586,7 @@ export const OBJETIVOS = [
   { key: "saude", nome: "Saúde geral", cardioMin: 225, base: 6,
     nota: "Diretriz da OMS (2020): 150 a 300 min de atividade aeróbica moderada por semana e fortalecimento muscular em 2 ou mais dias. Fica no meio da faixa de cardio (225 min) e com 6 séries por grupo." },
 ] as const;
-const PROPORCAO: Record<string, number> = { Peito: 1, Costas: 1, Ombro: 1, Perna: 1, Bíceps: 0.8, Tríceps: 0.7, Abdômen: 0.5 };
+const PROPORCAO: Record<string, number> = { Peito: 1, Costas: 1, Ombro: 1, Perna: 1, Bíceps: 0.8, Tríceps: 0.7 };
 export const seriesDoObjetivo = (base: number): Record<string, number> =>
   Object.fromEntries(Object.entries(PROPORCAO).map(([g, p]) => [g, Math.max(2, Math.round(base * p))]));
 /** Troca o objetivo e põe os padrões dele nas metas (depois você ainda pode ajustar cada número). */
@@ -596,13 +606,10 @@ export function exParecidos(a: string, b: string): boolean {
   const [p, g] = A.size <= B.size ? [A, B] : [B, A];
   return p.size >= 2 && [...p].every((x) => g.has(x));
 }
-const chaveDistinto = (a: string, b: string) => [norm(a), norm(b)].sort().join("|");
-
-/** Exercícios que já existem (seus ou das sugestões) e parecem com `nome`, menos os que você já disse que são diferentes. */
+/** Exercícios que já existem (seus ou das sugestões) e parecem com `nome`. Só para sugerir: nada é juntado sozinho. */
 export function parecidosCom(d: Data, nome: string): string[] {
-  const dist = fitOf(d).exDistintos ?? [];
   const todos = [...new Map([...knownExercises(d), ...SUGESTOES].map((e) => [norm(e), e])).values()];
-  return todos.filter((c) => norm(c) !== norm(nome) && exParecidos(nome, c) && !dist.includes(chaveDistinto(nome, c)));
+  return todos.filter((c) => norm(c) !== norm(nome) && exParecidos(nome, c));
 }
 /** Junta vários exercícios num só nome (um dos escolhidos ou outro que você escrever). O grupo vem de `grupoDeQuem`. */
 export function juntarVarios(d: Data, nomes: string[], final: string, grupoDeQuem = final): Data {
@@ -617,17 +624,47 @@ export const seriesDoExercicio = (d: Data, ex: string) => fitOf(d).workouts.redu
 
 /** Mesmo exercício, ignorando acento, maiúscula e espaço. */
 export const mesmoEx = (a: string, b: string) => norm(a) === norm(b);
-/** Pares de exercícios seus com nome parecido, para você juntar ou dizer que são diferentes. */
-export function paresParecidos(d: Data): [string, string][] {
-  const dist = fitOf(d).exDistintos ?? [];
-  const ex = knownExercises(d);
-  const out: [string, string][] = [];
-  for (let i = 0; i < ex.length; i++) for (let j = i + 1; j < ex.length; j++)
-    if (exParecidos(ex[i], ex[j]) && !dist.includes(chaveDistinto(ex[i], ex[j]))) out.push([ex[i], ex[j]]);
+/** Outro exercício seu que já usa o nome `para` (ignorando acento e maiúscula). */
+export const nomeOcupado = (d: Data, de: string, para: string) => knownExercises(d).find((e) => mesmoEx(e, para) && !mesmoEx(e, de));
+
+/** Renomeia no histórico inteiro. Se o nome novo é de outro exercício, não faz nada sem `juntar`. */
+export function renomearExercicio(d: Data, de: string, para: string, juntar = false): Data {
+  const limpo = para.trim();
+  const outro = nomeOcupado(d, de, limpo);
+  if (!limpo || limpo === de || (outro && !juntar)) return d;
+  return juntarExercicios(d, de, outro ?? limpo);
+}
+
+/** Troca o exercício só nos blocos do treino aberto; o resto do histórico não muda. */
+export function trocarNoTreino<S>(blocos: { ex: string; sets: S[] }[], de: string, para: string): { ex: string; sets: S[] }[] {
+  const out: { ex: string; sets: S[] }[] = [];
+  for (const b of blocos.map((x) => (mesmoEx(x.ex, de) ? { ...x, ex: para } : x))) {
+    const ja = out.find((o) => mesmoEx(o.ex, b.ex));
+    if (ja) ja.sets = [...ja.sets, ...b.sets]; else out.push({ ...b });
+  }
   return out;
 }
-export const marcarDistintos = (d: Data, a: string, b: string): Data =>
-  setFit(d, { exDistintos: [...new Set([...(fitOf(d).exDistintos ?? []), chaveDistinto(a, b)])] });
+
+/**
+ * Desfaz junções antigas usando um backup de antes: os treinos com o mesmo id e as mesmas
+ * séries (carga e repetições) voltam a ter os nomes de lá, assim como as rotinas.
+ */
+export function recuperarNomes(d: Data, antigo: Data): { data: Data; treinos: number } {
+  const f = fitOf(d), a = fitOf(antigo);
+  let treinos = 0;
+  const workouts = f.workouts.map((w) => {
+    const v = a.workouts.find((x) => x.id === w.id);
+    // renomear não muda a ordem das séries: posição a posição é a mesma série
+    if (!v || v.sets.length !== w.sets.length || !w.sets.every((s, i) => s.kg === v.sets[i].kg && s.reps === v.sets[i].reps)) return w;
+    if (w.sets.every((s, i) => s.ex === v.sets[i].ex)) return w;
+    treinos++;
+    return { ...w, sets: w.sets.map((s, i) => ({ ...s, ex: v.sets[i].ex })), ...(v.pend ? { pend: v.pend } : {}) };
+  });
+  const routines = f.routines.map((r) => ({ ...r, exercises: a.routines.find((x) => x.id === r.id)?.exercises ?? r.exercises }));
+  const mudouRotina = routines.some((r, i) => r.exercises.join("|") !== f.routines[i].exercises.join("|"));
+  if (!treinos && !mudouRotina) return { data: d, treinos: 0 };
+  return { data: setFit(d, { workouts, routines, exGroups: { ...a.exGroups, ...f.exGroups } }), treinos };
+}
 /** Troca o nome `de` por `para` em rotinas, treinos já feitos, dias da semana e grupos. */
 export function juntarExercicios(d: Data, de: string, para: string): Data {
   const f = fitOf(d);

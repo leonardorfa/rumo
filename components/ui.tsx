@@ -299,17 +299,18 @@ export function Toaster() {
 }
 
 /** Botão que abre o seletor de arquivos do iPhone. */
-export function FilePick({ accept, label, onFile, tone = "fill", className = "" }: {
-  accept: string; label: string; onFile: (f: File) => void; tone?: "fill" | "primary"; className?: string;
+export function FilePick({ accept, label, onFile, onFiles, tone = "fill", className = "" }: {
+  accept: string; label: string; onFile?: (f: File) => void; onFiles?: (f: File[]) => void; tone?: "fill" | "primary"; className?: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <>
       <Button tone={tone} className={className} onClick={() => ref.current?.click()}>{label}</Button>
-      <input ref={ref} type="file" accept={accept} className="hidden" onChange={(e) => {
-        const f = e.target.files?.[0];
+      <input ref={ref} type="file" accept={accept} multiple={!!onFiles} className="hidden" onChange={(e) => {
+        const fs = Array.from(e.target.files ?? []);
         e.target.value = "";
-        if (f) onFile(f);
+        if (!fs.length) return;
+        if (onFiles) onFiles(fs); else onFile?.(fs[0]);
       }} />
     </>
   );
