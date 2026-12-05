@@ -204,13 +204,13 @@ export function Sheet({ open, onClose, title, children }: {
   }, []);
   // O teclado do iPhone não encolhe a página: a folha ficava por trás dele e escondia o campo.
   // Acompanha a área realmente visível (visualViewport) e leva o campo focado para o meio.
-  const [vv, setVv] = useState<{ h: number; top: number } | null>(null);
+  const [vv, setVv] = useState<{ h: number; top: number; baixo: number } | null>(null);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
     const v = window.visualViewport;
-    const sync = () => v && setVv({ h: v.height, top: v.offsetTop });
+    const sync = () => v && setVv({ h: v.height, top: v.offsetTop, baixo: Math.max(0, Math.round(window.innerHeight - v.offsetTop - v.height)) });
     sync();
     v?.addEventListener("resize", sync);
     v?.addEventListener("scroll", sync);
@@ -230,14 +230,16 @@ export function Sheet({ open, onClose, title, children }: {
   // Vai para o <body>: dentro de um cartão com animação, o iPhone prendia a janela (fixa) ao cartão e ela aparecia no meio da página.
   return createPortal(
     <div ref={(n) => { if (n) raiz.current = n; }} className={`fixed left-0 right-0 z-50 flex items-end justify-center ${saindo ? "sheet-leaving" : ""}`} role="dialog" aria-modal aria-label={title}
-      style={vv ? { top: vv.top, height: vv.h } : { top: 0, bottom: 0 }}
+      style={{ top: 0, bottom: 0 }}
       onFocusCapture={(e) => {
         const el = e.target as HTMLElement;
         if (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) setTimeout(() => el.scrollIntoView({ block: "center", behavior: "smooth" }), 300);
       }}>
       <div className="sheet-scrim absolute inset-0 bg-black/40" onClick={onClose} />
+      {/* o teclado do iPhone deixa uma faixa embaixo da janela: ela é pintada com a cor da janela, a página não aparece */}
+      {vv && vv.baixo > 0 && <div className="absolute inset-x-0 bottom-0 bg-[var(--sheet)]" style={{ height: vv.baixo }} aria-hidden />}
       <div className="sheet-in relative w-full max-w-[480px] overflow-y-auto overscroll-contain rounded-t-3xl px-4 pt-2"
-        style={{ maxHeight: vv ? `${Math.min(vv.h - 8, vv.h * 0.94)}px` : "88vh", paddingBottom: "calc(20px + env(safe-area-inset-bottom))" }}>
+        style={{ maxHeight: vv ? `${Math.min(vv.h - 8, vv.h * 0.94)}px` : "88vh", marginBottom: vv ? vv.baixo : 0, paddingBottom: "calc(20px + env(safe-area-inset-bottom))" }}>
         <div className="mx-auto mt-1 mb-3 h-1.5 w-10 rounded-full bg-line" />
         <div className="flex items-center justify-between gap-3 mb-3">
           <h2 className="min-w-0 text-[20px] leading-snug font-semibold break-words">{title}</h2>

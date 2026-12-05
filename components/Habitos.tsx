@@ -97,7 +97,7 @@ function AguaConfig({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Metas da semana: minutos de cardio e séries por grupo muscular, cada uma com barra. */
+/** Metas da semana: séries por grupo muscular, cada uma com barra (a corrida fica na aba Corrida). */
 export function MetasSemana() {
   const d = useData();
   const al = alvosOf(d);
@@ -115,8 +115,6 @@ export function MetasSemana() {
             {al.objetivo === "personalizado" && <option value="personalizado">Personalizado (ajustado por mim)</option>}
           </select>
         </label>
-        <div className="flex justify-between text-[15px]"><span className="font-semibold">Cardio</span><span className="text-ink2">{feito.cardio} de {al.cardioMin} min</span></div>
-        <div className="mt-1.5 mb-4"><Progress value={Math.min(feito.cardio, al.cardioMin)} max={al.cardioMin} color="var(--s3)" /></div>
         {grupos.map((g) => (
           <div key={g} className="mb-3 last:mb-0">
             <div className="flex justify-between text-[14px]">
@@ -147,8 +145,6 @@ function AlvosConfig({ onClose }: { onClose: () => void }) {
   const [series, setSeries] = useState<Record<string, string>>(Object.fromEntries(nomes.map((g) => [g, String(al.series[g] ?? 0)])));
   return (
     <Sheet open onClose={onClose} title="Metas da semana">
-      <label className="block mb-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Cardio (minutos por semana)</span>
-        <input inputMode="numeric" className="num" value={cardio} onChange={(e) => setCardio(e.target.value)} /></label>
       <div className="text-[13px] text-ink3 px-1 mb-1">Séries por semana (0 = não acompanhar)</div>
       <div className="card px-4 mb-3">
         {nomes.map((g, i) => (

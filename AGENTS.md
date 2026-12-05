@@ -15,6 +15,7 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 - Só saem do aparelho: o CDI do Banco Central, a pergunta opcional ao Gemini, os prints do Strava que você escolher ler (também Gemini, com a sua chave), a cotação da Coinbase (só o símbolo da moeda, ligável em Mais), os pedidos de imagem de satélite ao Esri (desligável no percurso) e os logos das lojas, pedidos ao serviço de ícones do Google só com o domínio da marca (desligável em Mais > Configurações).
 - Logo de loja nunca em PIX ou transferência para pessoa (`lib/lojas.ts`); você corrige ou tira o logo na própria transação.
 - Nomes de exercício nunca se juntam sozinhos: juntar exige ação explícita. Renomear dentro de um treino muda só aquele treino por padrão.
+- Recorde (`recordesDe`): carga maior que a de antes, ou mais repetições numa carga já feita (ou maior); os dois juntos contam os dois. A corrida e a aba Corrida ficam; a aba Treino não mostra água nem cardio semanal.
 - Série de aquecimento (`aq`) não conta como série válida (semana, recorde, evolução); use `validas()`.
 - Abdômen foi retirado a pedido do usuário. Não recriar.
 - Emoji: a corrida fica sem (pedido do usuário) e nas comparações de peso eles ficam. No visual do redesenho, categorias, navegação e botões usam desenhos de linha (`components/Icones.tsx`); emoji que o usuário escolher para categoria ou meta é respeitado.
@@ -41,6 +42,7 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 
 | Data | O que quebrou | Causa | Teste (em `checks/selfcheck.ts`) |
 |---|---|---|---|
+| 2026-12-05 | Recorde só olhava a carga; a janela de escolher exercício deixava a página aparecer embaixo (iPhone com teclado); "Cardio 0 de 90" e água sobrando na aba Treino | Recorde comparava só o maior kg; a janela tinha a altura da área visível e o teclado deixava uma faixa sem fundo; painel e metas traziam cardio e água | "carga maior ... é recorde", "mesma carga com mais repetições é recorde", "subiu carga e repetições", "a janela cobre a tela toda", "a aba Treino não mostra água nem cardio 0 de 90" |
 | 2026-11-29 | Na tela pequena os valores do cartão principal, as contas fixas e a legenda da rosca se atropelavam; título longo espremia o "Fechar"; a seta de abrir parecia a letra v | Colunas fixas e estreitas demais; seta escrita como caractere que a fonte não tem | "quatro partes do dinheiro viram duas colunas", "valor e situação da conta fixa ficam um sobre o outro", "título comprido não espreme o Fechar", "a seta de abrir é um desenho" |
 | 2026-11-29 | A janela de uma corrida rolava para o lado | Um trecho final mais rápido que o km mais rápido fazia a barra passar de 100% | "nunca passa de 100%" |
 | 2026-11-29 | Queda aparecia como "▼ -7%" | Seta e sinal de menos juntos | "depois da seta para baixo vai o número sem o sinal" |

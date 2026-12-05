@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { shareFile } from "@/lib/backup";
 import { localDay } from "@/lib/format";
 import {
-  rascunhoChave, seriesFaltando, parecidosCom, renomearExercicio, nomeOcupado, trocarNoTreino, recuperarNomes, validas, alvosOf, aguaOf, feitoNaSemana, fmtAgua, mesmoEx, juntarVarios, seriesDoExercicio, agrupar, buildIcs, deleteRoutine, GRUPOS, grupoDaRotina, grupoDe, setExGroup, planForDay, setDayExtra, deleteWeight, deleteWorkout, exerciseHistory, fitOf, goalStatus, knownExercises, lastSets, logWeight,
-  recordsOf, saveRoutine, saveWorkout, setTrainingDay, setTrainingTime, SUGESTOES, weekStats, weeklyVolume, weightTrend, WEEKDAYS,
+  rascunhoChave, seriesFaltando, parecidosCom, renomearExercicio, nomeOcupado, trocarNoTreino, recuperarNomes, validas, alvosOf, feitoNaSemana, mesmoEx, juntarVarios, seriesDoExercicio, agrupar, buildIcs, deleteRoutine, GRUPOS, grupoDaRotina, grupoDe, setExGroup, planForDay, setDayExtra, deleteWeight, deleteWorkout, exerciseHistory, fitOf, goalStatus, knownExercises, lastSets, logWeight,
+  recordesDe, recordsOf, melhorSerie, sessoesDe, saveRoutine, saveWorkout, setTrainingDay, setTrainingTime, SUGESTOES, weekStats, weeklyVolume, weightTrend, WEEKDAYS,
 } from "@/lib/life";
 import { getData, parseBackup, update, useData } from "@/lib/store";
 import type { Cardio, Routine, Workout } from "@/lib/types";
@@ -16,10 +16,10 @@ import { corridasOf, gerarPlano, planoDe, proximaSessao } from "@/lib/corrida";
 import { Ring } from "./Destaques";
 import { Icone } from "./Icones";
 import { constancia } from "@/lib/metas";
-import { AguaCard, MetasSemana, PesoLevantado, PesoResumo } from "./Habitos";
+import { MetasSemana, PesoLevantado, PesoResumo } from "./Habitos";
 import { LinhaEquivalencia } from "./Equivalencia";
 import { fmtPeso } from "@/lib/pesos";
-import { act, Button, Card, FilePick, Progress, Section, Segmented, Sheet, Title, toast } from "./ui";
+import { act, Button, Card, Expandir, FilePick, Progress, Section, Segmented, Sheet, Title, toast } from "./ui";
 
 type Aba = "hoje" | "corrida" | "progresso" | "plano";
 const parse = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
@@ -152,7 +152,6 @@ function Hoje({ onCorrida }: { onCorrida: () => void }) {
 
       <PesoResumo />
       <MetasSemana />
-      <AguaCard />
       {calendario && <CalendarioTreino onClose={() => setCalendario(false)} onEditar={(w) => setTreino({ w })} />}
 
       <Section>Peso</Section>
@@ -296,7 +295,7 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
     act(() => (recs.length ? `Recorde: ${recs.join(", ")}` : "Treino salvo"), (dd) => {
       const out = saveWorkout(dd, novo);
       const salvo = fitOf(out).workouts.find((x) => (w ? x.id === w.id : x.date === data && x.sets.length === sets.length && x.sets[0]?.ex === sets[0]?.ex)) ?? novo;
-      recs = recordsOf(out, salvo);
+      recs = recordesDe(out, salvo).map((r) => `${r.ex} (${r.tipo})`);
       return out;
     });
     onClose();
@@ -331,6 +330,7 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
             <div className="text-[12px] text-ink3 mb-2">
               {ult ? `última vez (${dataBR(ult.date).slice(0, 5)}): ${ult.sets.map((s) => `${num(s.kg)}×${s.reps}${s.aq ? " (aq.)" : ""}`).join(", ")}` : "primeira vez"}
             </div>
+            <HistoricoDeCargas ex={b.ex} antesDe={data} />
             <div className="grid grid-cols-[24px_1fr_1fr_40px_24px] gap-2 items-center">
               {b.sets.map((s, j) => (
                 <div key={j} className="contents">
@@ -441,7 +441,15 @@ function EscolherExercicio({ onPick, onClose, grupo }: { onPick: (ex: string) =>
             <div key={g.grupo} className="mb-2">
               <div className="text-[12px] text-ink3 px-1 mb-0.5">{g.grupo}</div>
               <div className="card px-4">
-                {g.itens.map((x, i) => <button key={x} onClick={() => onPick(x)} className={`w-full text-left py-3 ${i ? "border-t border-line" : ""}`}>{x}</button>)}
+                {g.itens.map((x, i) => {
+                  const m = melhorSerie(d, x);
+                  return (
+                    <button key={x} onClick={() => onPick(x)} className={`w-full text-left py-3 flex items-baseline justify-between gap-3 ${i ? "border-t border-line" : ""}`}>
+                      <span className="min-w-0">{x}</span>
+                      {m && <span className="shrink-0 text-[12px] text-ink3 num">recorde {num(m.kg)} kg × {m.reps}</span>}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -579,13 +587,13 @@ function PorTreino() {
         {exs.map((ex) => {
           const h = exerciseHistory(d, ex);
           const ult = h[h.length - 1];
-          const melhor = h.reduce((m, x) => (x.kg > m ? x.kg : m), 0);
+          const melhor = melhorSerie(d, ex);
           const u = lastSets(d, ex);
           return (
             <Card key={ex}>
               <div className="flex justify-between items-baseline gap-2">
                 <span className="font-semibold">{ex}</span>
-                {melhor > 0 && <span className="text-[12px] text-ink3 shrink-0">recorde {num(melhor)} kg</span>}
+                {melhor && <span className="text-[12px] text-ink3 shrink-0">recorde {num(melhor.kg)} kg × {melhor.reps}</span>}
               </div>
               {h.length === 0 ? (
                 <div className="text-[13px] text-ink3 mt-1">Ainda sem registro. Faça o treino e anote a carga.</div>
@@ -613,20 +621,18 @@ function PorTreino() {
   );
 }
 
-/** A semana num anel grande, com séries, cardio e água embaixo. */
+/** A semana num anel grande, com séries e constância embaixo (corrida e água têm lugar próprio). */
 function PainelDoTreino() {
   const d = useData();
   const ws = weekStats(d);
   const al = alvosOf(d);
   const feito = feitoNaSemana(d);
-  const ag = aguaOf(d);
   const seriesFeitas = Object.values(feito.series).reduce((a, b) => a + b, 0);
   const seriesAlvo = Object.values(al.series).reduce((a, b) => a + b, 0);
-  const aguaHoje = ag.log[localDay()] ?? 0;
+  const cons = constancia(d, 4);
   const caixas = [
-    { t: "Séries", v: String(seriesFeitas), de: `de ${seriesAlvo}`, a: seriesFeitas, b: seriesAlvo, cor: "var(--s1)" },
-    { t: "Cardio", v: `${feito.cardio} min`, de: `de ${al.cardioMin}`, a: feito.cardio, b: al.cardioMin, cor: "var(--s2)" },
-    { t: "Água hoje", v: fmtAgua(aguaHoje), de: `de ${fmtAgua(ag.metaMl)}`, a: aguaHoje, b: ag.metaMl, cor: "var(--s4)" },
+    { t: "Séries na semana", v: String(seriesFeitas), de: `de ${seriesAlvo}`, a: seriesFeitas, b: seriesAlvo, cor: "var(--s1)" },
+    ...(cons === null ? [] : [{ t: "Constância (4 semanas)", v: `${cons}%`, de: "dos treinos previstos", a: cons, b: 100, cor: "var(--s2)" }]),
   ];
   return (
     <>
@@ -637,7 +643,7 @@ function PainelDoTreino() {
         </Ring>
         {!ws.previstos && <p className="text-[12px] text-ink3 mt-2">Escolha seus dias na aba Plano para ter uma meta.</p>}
       </div>
-      <div className="grid grid-cols-3 gap-2 mt-2">
+      <div className="grid grid-cols-2 gap-2 mt-2">
         {caixas.map((x) => (
           <div key={x.t} className="card p-3 text-center min-w-0">
             <div className="text-[11px] text-ink3">{x.t}</div>
@@ -1039,5 +1045,30 @@ function RotinaForm({ r, paraDia, onClose }: { r: Routine | null; paraDia?: numb
       </div>
       {add && <EscolherExercicio onPick={(x) => { setExs([...exs, x]); setAdd(false); }} onClose={() => setAdd(false)} />}
     </Sheet>
+  );
+}
+
+/** Dentro do exercício do treino: o que você já levantou nele, com gráfico de linha da carga e o recorde. */
+function HistoricoDeCargas({ ex, antesDe }: { ex: string; antesDe: string }) {
+  const d = useData();
+  const ss = sessoesDe(d, ex, antesDe);
+  const melhor = melhorSerie(d, ex);
+  if (!ss.length) return null;
+  const rotulo = (x: string) => dataBR(x).slice(0, 5);
+  return (
+    <Expandir className="mb-2 text-[14px]" titulo={`Histórico de cargas (${ss.length} treino${ss.length === 1 ? "" : "s"})`}>
+      <div className="mt-1">
+        {melhor && <div className="text-[13px] text-ink2 mb-1">Recorde: <b>{num(melhor.kg)} kg × {melhor.reps}</b> em {rotulo(melhor.date)}</div>}
+        {ss.length >= 2 && <MiniTrend data={ss.slice(-12).map((x) => ({ label: rotulo(x.date), value: x.kg }))} unit="kg" />}
+        <div className="divide-y divide-line">
+          {[...ss].reverse().slice(0, 6).map((x) => (
+            <div key={x.date} className="flex justify-between gap-3 py-1.5 text-[13px]">
+              <span className="text-ink3 shrink-0">{rotulo(x.date)}</span>
+              <span className="num text-right min-w-0">{x.sets.map((s) => `${num(s.kg)}×${s.reps}`).join(", ")}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Expandir>
   );
 }

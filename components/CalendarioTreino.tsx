@@ -2,18 +2,18 @@
 
 import { useState } from "react";
 import { daysInMonth, localDay, monthName, shiftMonth } from "@/lib/format";
-import { aguaOf, exerciciosDoTreino, fmtAgua, resumoDoDia, validas, WEEKDAYS } from "@/lib/life";
+import { exerciciosDoTreino, resumoDoDia, validas, WEEKDAYS } from "@/lib/life";
 import { fmtKm, fmtPace, fmtTempo, pace } from "@/lib/corrida";
 import { useData } from "@/lib/store";
 import type { Workout } from "@/lib/types";
 import { LinhaEquivalencia } from "./Equivalencia";
-import { Button, Card, Progress, Sheet } from "./ui";
+import { Button, Card, Sheet } from "./ui";
 
 const num = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 const INI = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
-/** Calendário do mês: dias de treino feitos, previstos e perdidos. Tocar num dia mostra a água e o treino. */
+/** Calendário do mês: dias de treino feitos, previstos e perdidos. Tocar num dia mostra o treino. */
 export default function CalendarioTreino({ onClose, onEditar }: { onClose: () => void; onEditar: (w: Workout) => void }) {
   const d = useData();
   const hoje = localDay();
@@ -24,7 +24,6 @@ export default function CalendarioTreino({ onClose, onEditar }: { onClose: () =>
   const celulas: (string | null)[] = [...Array(primeiro).fill(null), ...Array.from({ length: n }, (_, i) => `${mes}-${String(i + 1).padStart(2, "0")}`)];
   const feitosNoMes = celulas.filter((x) => x && resumoDoDia(d, x, hoje).feito).length;
   const r = resumoDoDia(d, dia, hoje);
-  const agua = aguaOf(d);
 
   return (
     <Sheet open onClose={onClose} title="Calendário de treino">
@@ -53,7 +52,6 @@ export default function CalendarioTreino({ onClose, onEditar }: { onClose: () =>
               } ${sel ? "ring-2 ring-offset-2 ring-[var(--ink)]" : ""} ${x.hoje ? "underline underline-offset-4" : ""}`}>
               {iso.slice(8).replace(/^0/, "")}
               {x.corridas.length > 0 && <span className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-[var(--pai)] ring-2 ring-[var(--sheet)]" aria-label="correu" />}
-              {x.aguaMl > 0 && <span className="absolute bottom-0.5 w-1 h-1 rounded-full bg-[var(--s1)]" aria-hidden />}
             </button>
           );
         })}
@@ -62,17 +60,11 @@ export default function CalendarioTreino({ onClose, onEditar }: { onClose: () =>
         <span><b className="text-ok">●</b> treinou</span>
         <span><b className="text-meu">○</b> previsto</span>
         <span><b className="text-alert">○</b> perdeu</span>
-        <span><b className="text-[var(--s1)]">•</b> bebeu água</span>
         <span><b className="text-[var(--pai)]">●</b> correu</span>
       </div>
 
       <Card>
         <div className="font-semibold">{WEEKDAYS[r.wd]}, {dataBR(r.iso)}{r.hoje ? " (hoje)" : ""}</div>
-
-        <div className="mt-3">
-          <div className="flex justify-between text-[14px]"><span className="text-ink2">Água</span><span className="font-semibold">{fmtAgua(r.aguaMl)} de {fmtAgua(agua.metaMl)}</span></div>
-          <div className="mt-1"><Progress value={Math.min(r.aguaMl, agua.metaMl)} max={agua.metaMl} color="var(--meu)" /></div>
-        </div>
 
         {r.corridas.map((c) => (
           <div key={c.id} className="mt-3 text-[14px]"><span className="text-ink2">Corrida</span> <b>{fmtKm(c.km)}</b> em {fmtTempo(c.seg)} · {fmtPace(pace(c))}</div>

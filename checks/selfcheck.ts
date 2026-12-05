@@ -1198,7 +1198,7 @@ console.log("nomes de exercício não se juntam sozinhos ok");
   const L = require("../lib/life") as typeof import("../lib/life");
   const d0 = { version: 1, txs: [], father: [], rules: [], config: DEFAULT_CONFIG, lastBackup: null } as unknown as Data;
   let d = L.saveWorkout(d0, { id: "a", date: "2026-11-17", sets: [{ ex: "Supino reto", kg: 40, reps: 8 }] });
-  d = L.saveWorkout(d, { id: "b", date: "2026-11-24", sets: [{ ex: "Supino reto", kg: 90, reps: 3, aq: true }, { ex: "Supino reto", kg: 40, reps: 10 }] });
+  d = L.saveWorkout(d, { id: "b", date: "2026-11-24", sets: [{ ex: "Supino reto", kg: 90, reps: 3, aq: true }, { ex: "Supino reto", kg: 40, reps: 8 }] });
   assert.equal(L.feitoNaSemana(d, "2026-11-24").series.Peito, 1, "aquecimento não conta na semana");
   assert.equal(L.resumoDoDia(d, "2026-11-24", "2026-11-24").series, 1);
   assert.deepEqual(L.recordsOf(d, L.fitOf(d).workouts[1]), [], "aquecimento não vira recorde");
@@ -1535,3 +1535,34 @@ console.log("barra do km ok");
   assert.ok(/max-\[359px\]:grid-cols-1/.test(ler("components/charts.tsx")), "a legenda da rosca vai para baixo na tela estreita");
 }
 console.log("tela pequena ok");
+
+// ---- 2026-12-05: recordes só olhavam a carga; janela deixava a página aparecer sob o teclado; cardio 0 de 90 sobrando ----
+{
+  const L = require("../lib/life") as typeof import("../lib/life");
+  const fs = require("fs") as typeof import("fs");
+  const base = { ...L.fitOf({} as never), workouts: [] } as never;
+  let d = { fit: base } as never as import("../lib/types").Data;
+  const treino = (dia: string, sets: [number, number][], aq: number[] = []) =>
+    (d = L.saveWorkout(d, { id: "", date: dia, sets: sets.map(([kg, reps], i) => ({ ex: "Supino", kg, reps, ...(aq.includes(i) ? { aq: true } : {}) })) }));
+  treino("2026-12-01", [[40, 10], [40, 8]]);
+  const ws = () => L.fitOf(d).workouts;
+  treino("2026-12-02", [[42.5, 5]]);
+  assert.deepEqual(L.recordesDe(d, ws()[1]).map((r) => r.tipo), ["carga"], "carga maior (mesmo com menos repetições) é recorde");
+  treino("2026-12-03", [[42.5, 7]]);
+  assert.deepEqual(L.recordesDe(d, ws()[2]).map((r) => r.tipo), ["repetições"], "mesma carga com mais repetições é recorde");
+  treino("2026-12-04", [[45, 6], [42.5, 9]]);
+  assert.deepEqual(L.recordesDe(d, ws()[3]).map((r) => r.tipo), ["carga e repetições"], "subiu carga e repetições: conta os dois");
+  treino("2026-12-05", [[45, 6], [20, 5]]);
+  assert.deepEqual(L.recordesDe(d, ws()[4]), [], "igual ao que já fez não é recorde");
+  treino("2026-12-06", [[60, 12]], [0]);
+  assert.deepEqual(L.recordesDe(d, ws()[5]), [], "aquecimento não é recorde");
+  assert.deepEqual(L.melhorSerie(d, "supino"), { kg: 45, reps: 6, date: "2026-12-04" });
+  assert.deepEqual(L.sessoesDe(d, "Supino", "2026-12-03").map((s) => s.kg), [40, 42.5], "histórico só traz o que veio antes");
+  const ui = fs.readFileSync("components/ui.tsx", "utf8"), tr = fs.readFileSync("components/Treino.tsx", "utf8"), hb = fs.readFileSync("components/Habitos.tsx", "utf8");
+  assert.ok(!/height: vv\.h \}/.test(ui) && /style=\{\{ top: 0, bottom: 0 \}\}/.test(ui), "a janela cobre a tela toda, a página não aparece embaixo");
+  assert.ok(/vv\.baixo > 0 && <div[^>]*bg-\[var\(--sheet\)\]/.test(ui), "a faixa do teclado é pintada com a cor da janela");
+  assert.ok(!tr.includes("<AguaCard") && !tr.includes("Água hoje") && !tr.includes('t: "Cardio"'), "a aba Treino não mostra água nem cardio 0 de 90");
+  assert.ok(!hb.includes("{feito.cardio} de {al.cardioMin} min"), "metas da semana sem a barra de cardio");
+  assert.ok(tr.includes("<CorridaDeHoje") && tr.includes("<HistoricoDeCargas"), "corrida de hoje fica; histórico de cargas aparece no exercício");
+}
+console.log("recordes e treino ok");

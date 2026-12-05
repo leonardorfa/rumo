@@ -231,16 +231,50 @@ export function exerciseHistory(d: Data, ex: string) {
   });
 }
 
-/** Exercícios em que este treino bateu recorde de carga (a maior até então). */
-export function recordsOf(d: Data, w: Workout): string[] {
+export interface Recorde { ex: string; tipo: "carga" | "repetições" | "carga e repetições"; kg: number; reps: number }
+
+/**
+ * Recordes de um treino, exercício por exercício (aquecimento não conta, e o primeiro treino não é recorde).
+ * Uma série é recorde se: a carga passou da maior de antes (com qualquer repetição) ou, numa carga que você já
+ * tinha feito, passou das repetições que você tinha feito naquela carga ou em carga maior.
+ */
+export function recordesDe(d: Data, w: Workout): Recorde[] {
   const antes = fitOf(d).workouts.filter((x) => x.date < w.date && x.id !== w.id);
-  const out: string[] = [];
+  const out: Recorde[] = [];
   for (const ex of [...new Set(w.sets.map((s) => s.ex))]) {
-    const prev = Math.max(0, ...antes.flatMap((x) => validas(x.sets).filter((s) => norm(s.ex) === norm(ex)).map((s) => s.kg)));
-    const hoje = Math.max(0, ...validas(w.sets).filter((s) => norm(s.ex) === norm(ex)).map((s) => s.kg));
-    if (prev > 0 && hoje > prev) out.push(ex);
+    const prev = antes.flatMap((x) => validas(x.sets).filter((s) => norm(s.ex) === norm(ex) && s.reps > 0));
+    if (!prev.length) continue;
+    const maxKg = Math.max(...prev.map((s) => s.kg));
+    let carga: { kg: number; reps: number } | null = null, reps: { kg: number; reps: number } | null = null;
+    for (const s of validas(w.sets).filter((x) => norm(x.ex) === norm(ex) && x.reps > 0)) {
+      if (s.kg > maxKg) { if (!carga || s.kg > carga.kg || (s.kg === carga.kg && s.reps > carga.reps)) carga = { kg: s.kg, reps: s.reps }; continue; }
+      const melhorAntes = Math.max(...prev.filter((p) => p.kg >= s.kg).map((p) => p.reps));
+      if (s.reps > melhorAntes && (!reps || s.reps > reps.reps)) reps = { kg: s.kg, reps: s.reps };
+    }
+    if (carga || reps) out.push({ ex, tipo: carga && reps ? "carga e repetições" : carga ? "carga" : "repetições", ...(carga ?? reps!) });
   }
   return out;
+}
+/** Exercícios em que este treino bateu recorde (de carga, de repetições ou dos dois). */
+export const recordsOf = (d: Data, w: Workout): string[] => recordesDe(d, w).map((r) => r.ex);
+
+/** A melhor série de sempre num exercício: a maior carga e, nela, mais repetições. */
+export function melhorSerie(d: Data, ex: string): { kg: number; reps: number; date: string } | null {
+  let m: { kg: number; reps: number; date: string } | null = null;
+  for (const w of fitOf(d).workouts) for (const s of validas(w.sets)) {
+    if (norm(s.ex) !== norm(ex) || s.reps <= 0) continue;
+    if (!m || s.kg > m.kg || (s.kg === m.kg && s.reps > m.reps)) m = { kg: s.kg, reps: s.reps, date: w.date };
+  }
+  return m;
+}
+
+/** Cada treino em que você fez o exercício (do mais antigo ao mais novo), só com as séries que contam. */
+export function sessoesDe(d: Data, ex: string, antesDe?: string) {
+  return fitOf(d).workouts.flatMap((w) => {
+    if (antesDe && w.date >= antesDe) return [];
+    const ss = validas(w.sets).filter((s) => norm(s.ex) === norm(ex) && s.reps > 0).map(({ kg, reps }) => ({ kg, reps }));
+    return ss.length ? [{ date: w.date, sets: ss, kg: Math.max(...ss.map((s) => s.kg)) }] : [];
+  });
 }
 
 export const knownExercises = (d: Data) =>
