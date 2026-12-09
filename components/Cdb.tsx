@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { aplicarCdb, apagarAplicacao, cdbProjecao, cdbRende, cdbSerie, conferirAplicacao, proximaFaixa, resgatarAplicacao, salvarAplicacao } from "@/lib/cdb";
 import { cdiStatus, refreshCdi } from "@/lib/cdi";
-import { brl, brl0, localDay } from "@/lib/format";
+import { brl, brl0, localDay, monthName, shiftMonth } from "@/lib/format";
 import { cdbItens, cdbNet, cdbPerDay, cdbPrincipalNow, lastCdi, usaTranches, useData, type TrancheInfo } from "@/lib/store";
 import { Bars3D, TrendChart } from "./charts";
 import { act, Button, Card, Money, Section, Segmented, Sheet, Tilt, toast } from "./ui";
@@ -184,6 +184,29 @@ export default function Cdb() {
           <Linha t="Rendimento bruto" v={fim.bruto - fim.principal} />
         </div>
         <p className="text-[12px] text-ink3 mt-2">Em {meses} meses, mantendo a taxa de hoje e o IR da faixa em que cada aplicação estará. É estimativa: o CDI muda.</p>
+      </Card>
+
+      <Section>Próximos meses</Section>
+      <Card>
+        <div className="grid grid-cols-[auto_1fr_1fr_auto] gap-x-2 text-[12px] text-ink3 pb-1 border-b border-line">
+          <span>Em</span><span className="text-right">Bruto</span><span className="text-right">Líquido</span><span className="text-right">No período</span>
+        </div>
+        <div className="divide-y divide-line">
+          {proj.slice(1).filter((p) => Number(meses) <= 24 || p.m % 6 === 0).map((p) => {
+            const passo = Number(meses) <= 24 ? 1 : 6;
+            const antes = proj[p.m - passo];
+            const k = shiftMonth(hoje.slice(0, 7), p.m);
+            return (
+              <div key={p.m} className="grid grid-cols-[auto_1fr_1fr_auto] gap-x-2 py-2 text-[clamp(11px,3.5vw,13px)]">
+                <span className="text-ink2">{monthName(k).slice(0, 3)}/{k.slice(2, 4)}</span>
+                <Money v={p.bruto} className="text-right" />
+                <Money v={p.liquido} className="text-right font-semibold" />
+                <span className="text-right num text-ok">+{brl0(p.bruto - antes.bruto - (Number.isFinite(a) ? a : 0) * passo)}</span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-[12px] text-ink3 mt-2">Cada linha é quanto vai valer daqui a tantos meses (perto deste dia do mês){Number(meses) > 24 ? " (de 6 em 6 meses)" : ""}, com a taxa de hoje{a > 0 ? " e o aporte mensal" : ""}. "No período" é só o rendimento, sem contar o que você aplicou.</p>
       </Card>
 
       <Section>Imposto de renda</Section>

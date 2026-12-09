@@ -16,6 +16,7 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 - Logo de loja nunca em PIX ou transferência para pessoa (`lib/lojas.ts`); você corrige ou tira o logo na própria transação.
 - Nomes de exercício nunca se juntam sozinhos: juntar exige ação explícita. Renomear dentro de um treino muda só aquele treino por padrão.
 - Recorde (`recordesDe`): carga maior que a de antes, ou mais repetições numa carga já feita (ou maior); os dois juntos contam os dois. A corrida e a aba Corrida ficam; a aba Treino não mostra água nem cardio semanal.
+- Exercício unilateral: `dir` guarda o lado direito e `kg`/`reps` o esquerdo; um par conta como uma série. Volume e recordes usam `volumeDe` e `ladosDe`, nunca `kg * reps` direto.
 - Série de aquecimento (`aq`) não conta como série válida (semana, recorde, evolução); use `validas()`.
 - Abdômen foi retirado a pedido do usuário. Não recriar.
 - Emoji: a corrida fica sem (pedido do usuário) e nas comparações de peso eles ficam. No visual do redesenho, categorias, navegação e botões usam desenhos de linha (`components/Icones.tsx`); emoji que o usuário escolher para categoria ou meta é respeitado.
@@ -28,6 +29,7 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 - Corrida: contas em `lib/corrida.ts`, traçados em `lib/percursos.ts` (OpenStreetMap; o Guará II é a volta inteira pela Av. Contorno), mapa sem biblioteca em `components/MapaSat.tsx`.
 - Tudo que for novo é personalizável e entra no backup (o backup é o objeto `Data` inteiro).
 - Publicar com `npm run publicar` (GitHub Pages, endereço com prefixo `/rumo`). O Netlify não é mais usado.
+- O projeto se chama Órbita (pasta `orbita`, pacote `orbita`). O endereço `/rumo` e as chaves `financas:v1` e `rumo-*` do `localStorage` ficam: mudar apaga os dados e o app instalado no iPhone.
 - Sem caminhos absolutos para arquivos (`/fonts/...`): usar o prefixo `NEXT_PUBLIC_BASE_PATH`.
 - Janelas (`Sheet`) vão para o `<body>` por portal; nunca prender uma janela fixa dentro de um cartão com animação.
 - Visual (redesenho): azul-marinho calmo, cartões sólidos sem borda luminosa; azul e violeta só como destaque. Cores e vidros ficam em tokens em `app/globals.css` (`--card-glass`, `--line`, `--s1` a `--s6`); gráficos usam `<defs>` direto dentro do Recharts; a abertura do app (`components/Abertura.tsx`) respeita "reduzir movimento" e a preferência em Mais.
@@ -42,6 +44,7 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 
 | Data | O que quebrou | Causa | Teste (em `checks/selfcheck.ts`) |
 |---|---|---|---|
+| 2026-12-08 | Ao abrir um treino não dava para saber qual recorde ele bateu; o histórico de cargas não aparecia ao tocar no exercício no Plano | O troféu só mostrava a contagem; a janela do exercício no Plano só editava o nome | "abrir um treino mostra quais recordes ele bateu", "no Plano, tocar no exercício mostra as cargas" |
 | 2026-12-05 | Recorde só olhava a carga; a janela de escolher exercício deixava a página aparecer embaixo (iPhone com teclado); "Cardio 0 de 90" e água sobrando na aba Treino | Recorde comparava só o maior kg; a janela tinha a altura da área visível e o teclado deixava uma faixa sem fundo; painel e metas traziam cardio e água | "carga maior ... é recorde", "mesma carga com mais repetições é recorde", "subiu carga e repetições", "a janela cobre a tela toda", "a aba Treino não mostra água nem cardio 0 de 90" |
 | 2026-11-29 | Na tela pequena os valores do cartão principal, as contas fixas e a legenda da rosca se atropelavam; título longo espremia o "Fechar"; a seta de abrir parecia a letra v | Colunas fixas e estreitas demais; seta escrita como caractere que a fonte não tem | "quatro partes do dinheiro viram duas colunas", "valor e situação da conta fixa ficam um sobre o outro", "título comprido não espreme o Fechar", "a seta de abrir é um desenho" |
 | 2026-11-29 | A janela de uma corrida rolava para o lado | Um trecho final mais rápido que o km mais rápido fazia a barra passar de 100% | "nunca passa de 100%" |

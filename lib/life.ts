@@ -194,7 +194,7 @@ export function deleteRoutine(d: Data, id: string): Data {
 export function saveWorkout(d: Data, w: Workout): Data {
   const ws = fitOf(d).workouts;
   const id = w.id || uid();
-  const limpo = { ...w, id, sets: w.sets.filter((s) => s.ex && s.kg >= 0 && s.reps > 0) };
+  const limpo = { ...w, id, sets: w.sets.filter((s) => s.ex && s.kg >= 0 && (s.reps > 0 || (s.dir?.reps ?? 0) > 0)) };
   if (!limpo.cardio || limpo.cardio.min <= 0) delete limpo.cardio;
   if (!limpo.pend?.length) delete limpo.pend;
   return setFit(d, { workouts: (ws.some((x) => x.id === id) ? ws.map((x) => (x.id === id ? limpo : x)) : [...ws, limpo]).sort((a, b) => (a.date < b.date ? -1 : 1)) });
@@ -206,12 +206,26 @@ export const est1RM = (kg: number, reps: number) => (reps <= 1 ? kg : kg * (1 + 
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
-const semEx = ({ kg, reps, aq }: Workout["sets"][number]) => (aq ? { kg, reps, aq } : { kg, reps });
+const semEx = ({ kg, reps, aq, dir }: Workout["sets"][number]) => ({ kg, reps, ...(aq ? { aq } : {}), ...(dir ? { dir } : {}) });
+type Lado = { kg: number; reps: number };
+/** Os lados de uma série: um só, ou esquerdo e direito no exercício unilateral (cada lado com a sua carga). */
+export const ladosDe = (s: Lado & { dir?: Lado }): Lado[] => [{ kg: s.kg, reps: s.reps }, ...(s.dir ? [s.dir] : [])].filter((x) => x.reps > 0);
+/** Peso levantado numa série (kg × repetições, somando os dois lados no unilateral). */
+export const volumeDe = (s: Lado & { dir?: Lado }) => ladosDe(s).reduce((a, x) => a + x.kg * x.reps, 0);
+const n1 = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+/** "40×10", ou "E 20×10 · D 20×9" no unilateral. */
+export const fmtSerie = (s: Lado & { dir?: Lado }) => (s.dir ? `E ${s.reps ? `${n1(s.kg)}×${s.reps}` : "—"} · D ${n1(s.dir.kg)}×${s.dir.reps}` : `${n1(s.kg)}×${s.reps}`);
+/** Exercício anotado lado a lado: o que você escolheu ou, sem escolha, se já foi anotado assim. */
+export function ehUnilateral(d: Data, ex: string): boolean {
+  const m = fitOf(d).unilateral?.[norm(ex)];
+  return m ?? fitOf(d).workouts.some((w) => w.sets.some((s) => s.dir && norm(s.ex) === norm(ex)));
+}
+export const setUnilateral = (d: Data, ex: string, on: boolean): Data => setFit(d, { unilateral: { ...(fitOf(d).unilateral ?? {}), [norm(ex)]: on } });
 /** Séries que contam (aquecimento fica de fora). */
 export const validas = <T extends { aq?: boolean }>(sets: T[]): T[] => sets.filter((s) => !s.aq);
 
 /** O que você fez na última vez que treinou esse exercício (antes de `antesDe`). */
-export function lastSets(d: Data, ex: string, antesDe?: string): { date: string; sets: { kg: number; reps: number; aq?: boolean }[] } | null {
+export function lastSets(d: Data, ex: string, antesDe?: string): { date: string; sets: { kg: number; reps: number; aq?: boolean; dir?: { kg: number; reps: number } }[] } | null {
   const w = [...fitOf(d).workouts].reverse().find((x) => (!antesDe || x.date < antesDe) && x.sets.some((s) => norm(s.ex) === norm(ex)));
   return w ? { date: w.date, sets: w.sets.filter((s) => norm(s.ex) === norm(ex)).map(semEx) } : null;
 }
@@ -220,18 +234,19 @@ export function lastSets(d: Data, ex: string, antesDe?: string): { date: string;
 export function exerciseHistory(d: Data, ex: string) {
   return fitOf(d).workouts.flatMap((w) => {
     const ss = validas(w.sets).filter((s) => norm(s.ex) === norm(ex));
-    if (!ss.length) return [];
+    const lados = ss.flatMap(ladosDe);
+    if (!lados.length) return [];
     return [{
       date: w.date,
-      rm: r2(Math.max(...ss.map((s) => est1RM(s.kg, s.reps)))),
-      kg: Math.max(...ss.map((s) => s.kg)),
-      volume: Math.round(ss.reduce((a, s) => a + s.kg * s.reps, 0)),
+      rm: r2(Math.max(...lados.map((s) => est1RM(s.kg, s.reps)))),
+      kg: Math.max(...lados.map((s) => s.kg)),
+      volume: Math.round(ss.reduce((a, s) => a + volumeDe(s), 0)),
       sets: ss.length,
     }];
   });
 }
 
-export interface Recorde { ex: string; tipo: "carga" | "repetições" | "carga e repetições"; kg: number; reps: number }
+export interface Recorde { ex: string; tipo: "carga" | "repetições" | "carga e repetições"; kg: number; reps: number; antes: { kg: number; reps: number } }
 
 /**
  * Recordes de um treino, exercício por exercício (aquecimento não conta, e o primeiro treino não é recorde).
@@ -242,16 +257,17 @@ export function recordesDe(d: Data, w: Workout): Recorde[] {
   const antes = fitOf(d).workouts.filter((x) => x.date < w.date && x.id !== w.id);
   const out: Recorde[] = [];
   for (const ex of [...new Set(w.sets.map((s) => s.ex))]) {
-    const prev = antes.flatMap((x) => validas(x.sets).filter((s) => norm(s.ex) === norm(ex) && s.reps > 0));
+    const prev = antes.flatMap((x) => validas(x.sets).filter((s) => norm(s.ex) === norm(ex)).flatMap(ladosDe));
     if (!prev.length) continue;
     const maxKg = Math.max(...prev.map((s) => s.kg));
-    let carga: { kg: number; reps: number } | null = null, reps: { kg: number; reps: number } | null = null;
-    for (const s of validas(w.sets).filter((x) => norm(x.ex) === norm(ex) && x.reps > 0)) {
-      if (s.kg > maxKg) { if (!carga || s.kg > carga.kg || (s.kg === carga.kg && s.reps > carga.reps)) carga = { kg: s.kg, reps: s.reps }; continue; }
-      const melhorAntes = Math.max(...prev.filter((p) => p.kg >= s.kg).map((p) => p.reps));
-      if (s.reps > melhorAntes && (!reps || s.reps > reps.reps)) reps = { kg: s.kg, reps: s.reps };
+    const topo = prev.filter((p) => p.kg === maxKg).sort((a, b) => b.reps - a.reps)[0];
+    let carga: Recorde | null = null, reps: Recorde | null = null;
+    for (const s of validas(w.sets).filter((x) => norm(x.ex) === norm(ex)).flatMap(ladosDe)) {
+      if (s.kg > maxKg) { if (!carga || s.kg > carga.kg || (s.kg === carga.kg && s.reps > carga.reps)) carga = { ex, tipo: "carga", kg: s.kg, reps: s.reps, antes: topo }; continue; }
+      const base = prev.filter((p) => p.kg >= s.kg).sort((a, b) => b.reps - a.reps)[0];
+      if (s.reps > base.reps && (!reps || s.reps > reps.reps)) reps = { ex, tipo: "repetições", kg: s.kg, reps: s.reps, antes: base };
     }
-    if (carga || reps) out.push({ ex, tipo: carga && reps ? "carga e repetições" : carga ? "carga" : "repetições", ...(carga ?? reps!) });
+    if (carga || reps) out.push({ ...(carga ?? reps!), tipo: carga && reps ? "carga e repetições" : carga ? "carga" : "repetições" });
   }
   return out;
 }
@@ -261,8 +277,7 @@ export const recordsOf = (d: Data, w: Workout): string[] => recordesDe(d, w).map
 /** A melhor série de sempre num exercício: a maior carga e, nela, mais repetições. */
 export function melhorSerie(d: Data, ex: string): { kg: number; reps: number; date: string } | null {
   let m: { kg: number; reps: number; date: string } | null = null;
-  for (const w of fitOf(d).workouts) for (const s of validas(w.sets)) {
-    if (norm(s.ex) !== norm(ex) || s.reps <= 0) continue;
+  for (const w of fitOf(d).workouts) for (const s of validas(w.sets).filter((x) => norm(x.ex) === norm(ex)).flatMap(ladosDe)) {
     if (!m || s.kg > m.kg || (s.kg === m.kg && s.reps > m.reps)) m = { kg: s.kg, reps: s.reps, date: w.date };
   }
   return m;
@@ -272,8 +287,8 @@ export function melhorSerie(d: Data, ex: string): { kg: number; reps: number; da
 export function sessoesDe(d: Data, ex: string, antesDe?: string) {
   return fitOf(d).workouts.flatMap((w) => {
     if (antesDe && w.date >= antesDe) return [];
-    const ss = validas(w.sets).filter((s) => norm(s.ex) === norm(ex) && s.reps > 0).map(({ kg, reps }) => ({ kg, reps }));
-    return ss.length ? [{ date: w.date, sets: ss, kg: Math.max(...ss.map((s) => s.kg)) }] : [];
+    const ss = validas(w.sets).filter((s) => norm(s.ex) === norm(ex) && ladosDe(s).length).map(({ kg, reps, dir }) => ({ kg, reps, ...(dir ? { dir } : {}) }));
+    return ss.length ? [{ date: w.date, sets: ss, kg: Math.max(...ss.flatMap(ladosDe).map((s) => s.kg)) }] : [];
   });
 }
 
@@ -315,7 +330,7 @@ export function weeklyVolume(d: Data, n = 8, now = new Date()) {
   return Array.from({ length: n }, (_, k) => {
     const sem = weekDates(addDaysIso(hoje, -7 * (n - 1 - k)));
     const ws = fitOf(d).workouts.filter((w) => w.date >= sem[0] && w.date <= sem[6]);
-    return { label: `${sem[0].slice(8)}/${sem[0].slice(5, 7)}`, treinos: ws.length, volume: Math.round(ws.reduce((a, w) => a + w.sets.reduce((s, x) => s + x.kg * x.reps, 0), 0)) };
+    return { label: `${sem[0].slice(8)}/${sem[0].slice(5, 7)}`, treinos: ws.length, volume: Math.round(ws.reduce((a, w) => a + w.sets.reduce((s, x) => s + volumeDe(x), 0), 0)) };
   });
 }
 
@@ -549,7 +564,7 @@ export function feitoNaSemana(d: Data, hoje = localDay()) {
 /** Peso total levantado (kg × repetições): hoje, semana, mês, ano e desde sempre. Só curiosidade. */
 export function pesoLevantado(d: Data, hoje = localDay()) {
   const dias = weekDates(hoje);
-  const vol = (w: Workout) => w.sets.reduce((a, s) => a + s.kg * s.reps, 0);
+  const vol = (w: Workout) => w.sets.reduce((a, s) => a + volumeDe(s), 0);
   const soma = (f: (w: Workout) => boolean) => Math.round(fitOf(d).workouts.filter(f).reduce((a, w) => a + vol(w), 0));
   return {
     dia: soma((w) => w.date === hoje),
@@ -569,7 +584,7 @@ export function resumoDoDia(d: Data, iso: string, hoje = localDay()) {
   const plano = planForDay(d, wd);
   const series = treinos.reduce((a, w) => a + validas(w.sets).length, 0);
   const corridas = (fitOf(d).corridas ?? []).filter((c) => c.date === iso);
-  const volume = Math.round(treinos.reduce((a, w) => a + w.sets.reduce((s, x) => s + x.kg * x.reps, 0), 0));
+  const volume = Math.round(treinos.reduce((a, w) => a + w.sets.reduce((s, x) => s + volumeDe(x), 0), 0));
   return {
     iso, wd, treinos, plano, series, volume,
     corridas,

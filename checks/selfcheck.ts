@@ -1566,3 +1566,27 @@ console.log("tela pequena ok");
   assert.ok(tr.includes("<CorridaDeHoje") && tr.includes("<HistoricoDeCargas"), "corrida de hoje fica; histórico de cargas aparece no exercício");
 }
 console.log("recordes e treino ok");
+
+// ---- 2026-12-08: unilateral, recordes visíveis, histórico no Plano e no peso, CDB mês a mês ----
+{
+  const L = require("../lib/life") as typeof import("../lib/life");
+  const fs = require("fs") as typeof import("fs");
+  let d = { fit: { ...L.fitOf({} as never), workouts: [] } } as never as import("../lib/types").Data;
+  d = L.saveWorkout(d, { id: "", date: "2026-12-01", sets: [{ ex: "Rosca", kg: 10, reps: 10, dir: { kg: 10, reps: 8 } }] });
+  d = L.saveWorkout(d, { id: "", date: "2026-12-03", sets: [{ ex: "Rosca", kg: 0, reps: 0, dir: { kg: 12, reps: 8 } }] });
+  const ws = L.fitOf(d).workouts;
+  assert.equal(ws.length, 2, "série só com o lado direito não some ao salvar");
+  assert.equal(L.ehUnilateral(d, "rosca"), true, "quem já anotou lado a lado continua unilateral");
+  assert.equal(L.ehUnilateral(L.setUnilateral(d, "Rosca", false), "Rosca"), false, "dá para desligar");
+  assert.equal(L.volumeDe(ws[0].sets[0]), 180, "o peso levantado soma os dois lados");
+  assert.equal(L.fmtSerie(ws[0].sets[0]), "E 10×10 · D 10×8");
+  assert.deepEqual(L.recordesDe(d, ws[1]).map((r) => [r.tipo, r.kg, r.antes.kg]), [["carga", 12, 10]], "recorde olha cada lado e diz o que era antes");
+  assert.deepEqual(L.lastSets(d, "Rosca", "2026-12-02")!.sets[0].dir, { kg: 10, reps: 8 }, "a última vez traz o lado direito para preencher");
+  assert.equal(L.weeklyVolume(d, 1, new Date("2026-12-04T12:00:00"))[0].volume, 276);
+  const tr = fs.readFileSync("components/Treino.tsx", "utf8");
+  assert.ok(/\{w && <RecordesDoTreino w=\{w\} \/>\}/.test(tr), "abrir um treino mostra quais recordes ele bateu");
+  assert.ok(/<HistoricoDeCargas ex=\{nome\} todos \/>/.test(tr), "no Plano, tocar no exercício mostra as cargas");
+  assert.ok(tr.includes("<HistoricoDoPeso />"), "o peso tem histórico");
+  assert.ok(fs.readFileSync("components/Cdb.tsx", "utf8").includes("Próximos meses"), "CDB mostra os próximos meses");
+}
+console.log("unilateral e históricos ok");

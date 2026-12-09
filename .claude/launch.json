@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "grana-dev", "runtimeExecutable": "C:\Users\leona\financas-mobile\run-dev.cmd", "runtimeArgs": [], "port": 3100 }
+    { "name": "orbita-dev", "runtimeExecutable": "C:\Users\leona\orbita\run-dev.cmd", "runtimeArgs": [], "port": 3100 }
   ]
 }

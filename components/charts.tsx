@@ -310,7 +310,7 @@ export function BarsChart({ data, name, color = "var(--meu)" }: { data: { label:
 }
 
 /** Gráfico pequeno de um exercício: a carga em cada treino, sem eixos. */
-export function MiniTrend({ data, unit }: { data: { label: string; value: number }[]; unit: string }) {
+export function MiniTrend({ data, unit, nome = "Carga" }: { data: { label: string; value: number }[]; unit: string; nome?: string }) {
   const hidden = useContext(HideCtx);
   const vals = data.map((d) => d.value);
   const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo || 1) * 0.25;
@@ -320,7 +320,7 @@ export function MiniTrend({ data, unit }: { data: { label: string; value: number
         <LineChart data={data} margin={{ top: 8, right: 10, bottom: 4, left: 10 }}>
           <XAxis dataKey="label" hide />
           <YAxis domain={[lo - pad, hi + pad]} hide />
-          {!hidden && <Tooltip {...tip} formatter={(v: number) => [`${v.toLocaleString("pt-BR")} ${unit}`, "Carga"]} />}
+          {!hidden && <Tooltip {...tip} formatter={(v: number) => [`${v.toLocaleString("pt-BR")} ${unit}`, nome]} />}
           <Line dataKey="value" stroke="var(--meu)" strokeWidth={2.5} isAnimationActive={animOn()} animationDuration={900} dot={{ r: 3.5, fill: "var(--meu)", stroke: "var(--card)", strokeWidth: 2 }} />
         </LineChart>
       </ResponsiveContainer>

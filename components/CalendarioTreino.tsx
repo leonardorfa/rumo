@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { daysInMonth, localDay, monthName, shiftMonth } from "@/lib/format";
-import { exerciciosDoTreino, resumoDoDia, validas, WEEKDAYS } from "@/lib/life";
+import { exerciciosDoTreino, fmtSerie, recordesDe, volumeDe, resumoDoDia, validas, WEEKDAYS } from "@/lib/life";
 import { fmtKm, fmtPace, fmtTempo, pace } from "@/lib/corrida";
 import { useData } from "@/lib/store";
 import type { Workout } from "@/lib/types";
@@ -81,18 +81,19 @@ export default function CalendarioTreino({ onClose, onEditar }: { onClose: () =>
           ) : r.treinos.map((w) => {
             const rot = d.fit?.routines.find((x) => x.id === w.routineId);
             const exs = exerciciosDoTreino(w);
+            const recs = recordesDe(d, w);
             return (
               <div key={w.id} className="mb-3 last:mb-0">
                 <div className="flex justify-between text-[14px]">
                   <span className="font-semibold">{rot?.name ?? w.nome ?? "Treino livre"}</span>
-                  <span className="text-ink3">{validas(w.sets).length} séries · {num(w.sets.reduce((a, s) => a + s.kg * s.reps, 0))} kg</span>
+                  <span className="text-ink3">{validas(w.sets).length} séries · {num(w.sets.reduce((a, s) => a + volumeDe(s), 0))} kg</span>
                 </div>
-                <LinhaEquivalencia dia={w.date} kg={w.sets.reduce((a, s) => a + s.kg * s.reps, 0)} className="block text-[13px] text-ink2" />
+                <LinhaEquivalencia dia={w.date} kg={w.sets.reduce((a, s) => a + volumeDe(s), 0)} className="block text-[13px] text-ink2" />
                 <div className="divide-y divide-line mt-1">
                   {exs.map((e) => (
                     <div key={e.ex} className="py-1.5 text-[14px]">
-                      <div>{e.ex}</div>
-                      <div className="text-[12px] text-ink3">{e.sets.length ? e.sets.map((s) => `${num(s.kg)} kg × ${s.reps}${s.aq ? " (aq.)" : ""}`).join("  ·  ") : "sem série anotada"}</div>
+                      <div>{e.ex}{recs.some((r) => r.ex === e.ex) && <span className="text-ok text-[12px] font-semibold"> · recorde de {recs.find((r) => r.ex === e.ex)!.tipo}</span>}</div>
+                      <div className="text-[12px] text-ink3">{e.sets.length ? e.sets.map((s) => `${fmtSerie(s)}${s.aq ? " (aq.)" : ""}`).join("  ·  ") : "sem série anotada"}</div>
                     </div>
                   ))}
                 </div>

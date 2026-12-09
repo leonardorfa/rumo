@@ -5,7 +5,7 @@ import { shareFile } from "@/lib/backup";
 import { localDay } from "@/lib/format";
 import {
   rascunhoChave, seriesFaltando, parecidosCom, renomearExercicio, nomeOcupado, trocarNoTreino, recuperarNomes, validas, alvosOf, feitoNaSemana, mesmoEx, juntarVarios, seriesDoExercicio, agrupar, buildIcs, deleteRoutine, GRUPOS, grupoDaRotina, grupoDe, setExGroup, planForDay, setDayExtra, deleteWeight, deleteWorkout, exerciseHistory, fitOf, goalStatus, knownExercises, lastSets, logWeight,
-  recordesDe, recordsOf, melhorSerie, sessoesDe, saveRoutine, saveWorkout, setTrainingDay, setTrainingTime, SUGESTOES, weekStats, weeklyVolume, weightTrend, WEEKDAYS,
+  recordesDe, recordsOf, melhorSerie, sessoesDe, ehUnilateral, setUnilateral, fmtSerie, saveRoutine, saveWorkout, setTrainingDay, setTrainingTime, SUGESTOES, weekStats, weeklyVolume, weightTrend, WEEKDAYS,
 } from "@/lib/life";
 import { getData, parseBackup, update, useData } from "@/lib/store";
 import type { Cardio, Routine, Workout } from "@/lib/types";
@@ -176,6 +176,7 @@ function Hoje({ onCorrida }: { onCorrida: () => void }) {
             })()}
           </>
         ) : <div className="text-ink2">Registre seu peso para acompanhar a meta.</div>}
+        {f.weights.length >= 2 && <HistoricoDoPeso />}
         <Button className="w-full mt-3" onClick={() => setPeso(true)}>Registrar peso</Button>
       </Card>
 
@@ -226,7 +227,7 @@ function CorridaDeHoje({ onAbrir }: { onAbrir: () => void }) {
 
 // ---------- registrar treino ----------
 
-type Bloco = { ex: string; sets: { kg: string; reps: string; aq?: boolean }[] };
+type Bloco = { ex: string; sets: { kg: string; reps: string; kgD?: string; repsD?: string; aq?: boolean }[] };
 
 function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routineId?: string; exercicios?: string[]; onClose: () => void }) {
   const d = useData();
@@ -273,10 +274,11 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
   }, [blocos]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (i: number, j: number, p: Partial<Bloco["sets"][number]>) =>
     setBlocos(blocos.map((b, x) => (x !== i ? b : { ...b, sets: b.sets.map((s, y) => (y === j ? { ...s, ...p } : s)) })));
-  const total = blocos.reduce((a, b) => a + validas(b.sets).filter((s) => parse(s.reps) > 0).length, 0);
-  const aquec = blocos.reduce((a, b) => a + b.sets.filter((s) => s.aq && parse(s.reps) > 0).length, 0);
+  const temReps = (s: Bloco["sets"][number]) => parse(s.reps) > 0 || parse(s.repsD ?? "") > 0;
+  const total = blocos.reduce((a, b) => a + validas(b.sets).filter(temReps).length, 0);
+  const aquec = blocos.reduce((a, b) => a + b.sets.filter((s) => s.aq && temReps(s)).length, 0);
   const temCardio = Number.isFinite(parse(cMin)) && parse(cMin) > 0;
-  const kgTreino = blocos.reduce((a, b) => a + b.sets.reduce((s, x) => { const v = parse(x.kg || "0") * Math.round(parse(x.reps)); return s + (v > 0 ? v : 0); }, 0), 0);
+  const kgTreino = blocos.reduce((a, b) => a + b.sets.reduce((s, x) => { const v = parse(x.kg || "0") * Math.round(parse(x.reps)), v2 = parse(x.kgD || "0") * Math.round(parse(x.repsD ?? "")); return s + (v > 0 ? v : 0) + (v2 > 0 ? v2 : 0); }, 0), 0);
   // treino novo não guarda rascunho: antes de fechar com séries anotadas, confirma
   const fechar = () => {
     if (!w && !chaveRascunho && total + aquec > 0 && !window.confirm("Fechar sem salvar? As séries anotadas neste treino serão perdidas.")) return;
@@ -284,7 +286,14 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
   };
 
   function salvar() {
-    const sets = blocos.flatMap((b) => b.sets.map((s) => ({ ex: b.ex, kg: parse(s.kg || "0"), reps: Math.round(parse(s.reps)), ...(s.aq ? { aq: true } : {}) })).filter((s) => s.reps > 0 && Number.isFinite(s.kg)));
+    const sets = blocos.flatMap((b) => {
+      const uni = ehUnilateral(d, b.ex);
+      return b.sets.map((s) => {
+        const rd = Math.round(parse(s.repsD ?? "")), kd = parse(s.kgD || "0");
+        const dir = uni && rd > 0 && Number.isFinite(kd) ? { kg: kd, reps: rd } : undefined;
+        return { ex: b.ex, kg: parse(s.kg || "0"), reps: Math.round(parse(s.reps)) || 0, ...(dir ? { dir } : {}), ...(s.aq ? { aq: true } : {}) };
+      }).filter((s) => (s.reps > 0 || !!s.dir) && Number.isFinite(s.kg));
+    });
     if (!sets.length && !temCardio && !blocos.length) return;
     try { if (chaveRascunho) localStorage.removeItem(chaveRascunho); } catch { /* ok */ }
     const pend = !rotId ? [] : blocos.filter((b) => !sets.some((s) => s.ex === b.ex)).map((b) => b.ex);
@@ -316,30 +325,44 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
           </select>
         </label>
       </div>
+      {w && <RecordesDoTreino w={w} />}
       {rotina && (rotina.focus || rotina.minutes) && (
         <p className="text-[13px] text-ink3 px-1 -mt-1 mb-3">{[rotina.focus && `Ênfase: ${rotina.focus}`, rotina.minutes && `${rotina.minutes} min`].filter(Boolean).join(" · ")}</p>
       )}
       {blocos.map((b, i) => {
         const ult = lastSets(d, b.ex, data);
+        const uni = ehUnilateral(d, b.ex);
         return (
           <div key={i} className="card p-3 mb-3">
             <div className="flex justify-between items-start gap-2">
               <button className="font-semibold text-left min-w-0 min-h-[40px]" onClick={() => setRenomear(b.ex)} aria-label={`Editar o nome de ${b.ex}`}>{b.ex} <span className="text-ink3 text-[13px]" aria-hidden>✎</span></button>
-              <button className="toque text-ink3 text-[13px] px-1" onClick={() => setBlocos(blocos.filter((_, x) => x !== i))}>tirar</button>
+              <span className="flex items-center gap-1 shrink-0">
+                <button className={`toque rounded-full px-2.5 h-8 text-[12px] font-semibold ${uni ? "bg-[var(--meu)] text-white" : "bg-fill text-ink3"}`} aria-pressed={uni}
+                  aria-label="Anotar esquerdo e direito separados" onClick={() => update((dd) => setUnilateral(dd, b.ex, !uni))}>E | D</button>
+                <button className="toque text-ink3 text-[13px] px-1" onClick={() => setBlocos(blocos.filter((_, x) => x !== i))}>tirar</button>
+              </span>
             </div>
             <div className="text-[12px] text-ink3 mb-2">
-              {ult ? `última vez (${dataBR(ult.date).slice(0, 5)}): ${ult.sets.map((s) => `${num(s.kg)}×${s.reps}${s.aq ? " (aq.)" : ""}`).join(", ")}` : "primeira vez"}
+              {ult ? `última vez (${dataBR(ult.date).slice(0, 5)}): ${ult.sets.map((s) => `${fmtSerie(s)}${s.aq ? " (aq.)" : ""}`).join(", ")}` : "primeira vez"}
             </div>
             <HistoricoDeCargas ex={b.ex} antesDe={data} />
             <div className="grid grid-cols-[24px_1fr_1fr_40px_24px] gap-2 items-center">
               {b.sets.map((s, j) => (
                 <div key={j} className="contents">
-                  <span className="text-[13px] text-ink3 text-center">{s.aq ? "A" : validas(b.sets.slice(0, j + 1)).length}</span>
+                  <span className="text-[13px] text-ink3 text-center">{s.aq ? "A" : validas(b.sets.slice(0, j + 1)).length}{uni ? "E" : ""}</span>
                   <input inputMode="decimal" className="num text-center !px-1" placeholder="kg" value={s.kg} onChange={(e) => set(i, j, { kg: e.target.value })} aria-label={`Carga da série ${j + 1}`} />
                   <input inputMode="numeric" className="num text-center !px-1" placeholder="reps" value={s.reps} onChange={(e) => set(i, j, { reps: e.target.value })} aria-label={`Repetições da série ${j + 1}`} />
                   <button type="button" aria-pressed={!!s.aq} aria-label={`Série ${j + 1} é aquecimento`} onClick={() => set(i, j, { aq: !s.aq })}
                     className={`h-9 rounded-xl text-[12px] font-semibold ${s.aq ? "bg-ok text-[#031a14]" : "bg-fill text-ink3"}`}>Aq</button>
                   <button className="toque text-ink3" aria-label="Tirar série" onClick={() => setBlocos(blocos.map((x, y) => (y === i ? { ...x, sets: x.sets.filter((_, z) => z !== j) } : x)))}>×</button>
+                  {uni && (
+                    <>
+                      <span className="text-[13px] text-ink3 text-center -mt-1">{s.aq ? "A" : validas(b.sets.slice(0, j + 1)).length}D</span>
+                      <input inputMode="decimal" className="num text-center !px-1 -mt-1" placeholder="kg" value={s.kgD ?? ""} onChange={(e) => set(i, j, { kgD: e.target.value })} aria-label={`Carga do lado direito na série ${j + 1}`} />
+                      <input inputMode="numeric" className="num text-center !px-1 -mt-1" placeholder="reps" value={s.repsD ?? ""} onChange={(e) => set(i, j, { repsD: e.target.value })} aria-label={`Repetições do lado direito na série ${j + 1}`} />
+                      <span /><span />
+                    </>
+                  )}
                 </div>
               ))}
             </div>
@@ -347,7 +370,7 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
               <Button className="!h-9" onClick={() => setBlocos(blocos.map((x, y) => { if (y !== i) return x; const u = x.sets[x.sets.length - 1]; return { ...x, sets: [...x.sets, { kg: u?.kg ?? "", reps: u?.reps ?? "" }] }; }))}>+ série</Button>
               <Button className="!h-9" onClick={() => setBlocos(blocos.map((x, y) => (y === i ? { ...x, sets: [{ kg: "", reps: "", aq: true }, ...x.sets] } : x)))}>+ aquecimento</Button>
             </div>
-            <p className="text-[11px] text-ink3 mt-1">Aq marcado = aquecimento, não conta nas séries da semana.</p>
+            <p className="text-[11px] text-ink3 mt-1">Aq marcado = aquecimento, não conta nas séries da semana.{uni ? " E = esquerdo, D = direito, cada um com a sua carga." : ""}</p>
           </div>
         );
       })}
@@ -397,7 +420,7 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
   );
 }
 
-const paraCampo = (s: { kg: number; reps: number; aq?: boolean }) => ({ kg: String(s.kg).replace(".", ","), reps: String(s.reps), ...(s.aq ? { aq: true } : {}) });
+const paraCampo = (s: { kg: number; reps: number; aq?: boolean; dir?: { kg: number; reps: number } }) => ({ kg: String(s.kg).replace(".", ","), reps: s.reps ? String(s.reps) : "", ...(s.dir ? { kgD: String(s.dir.kg).replace(".", ","), repsD: String(s.dir.reps) } : {}), ...(s.aq ? { aq: true } : {}) });
 
 /** Séries já preenchidas com o que você fez da última vez (ou 3 vazias). */
 function preencher(d: ReturnType<typeof useData>, ex: string): Bloco["sets"] {
@@ -600,7 +623,7 @@ function PorTreino() {
               ) : (
                 <>
                   <div className="text-[13px] text-ink2 mt-0.5">
-                    Última vez ({dataBR(ult.date).slice(0, 5)}): {u ? u.sets.map((s) => `${num(s.kg)}×${s.reps}`).join(", ") : ""}
+                    Última vez ({dataBR(ult.date).slice(0, 5)}): {u ? u.sets.map(fmtSerie).join(", ") : ""}
                   </div>
                   {h.length >= 2 ? (
                     <div className="mt-2"><MiniTrend data={h.map((x) => ({ label: dataBR(x.date).slice(0, 5), value: x.kg }))} unit="kg" /></div>
@@ -698,7 +721,7 @@ function MeusExercicios() {
     <>
       <Section action={meus.length > 1 ? <button onClick={() => (juntando ? sair() : setJuntando(true))} className="text-link text-[15px] font-semibold">{juntando ? "Cancelar" : "Juntar"}</button> : undefined}>Meus exercícios</Section>
       <div className="text-[13px] text-ink3 px-1 mb-2">
-        {juntando ? "Marque 2 ou mais que são o mesmo exercício com nomes diferentes." : "Toque para corrigir o nome ou o grupo. A mudança vale para o histórico inteiro."}
+        {juntando ? "Marque 2 ou mais que são o mesmo exercício com nomes diferentes." : "Toque para ver as cargas que você já fez, marcar esquerdo e direito ou corrigir o nome e o grupo."}
       </div>
       <div className="card px-4">
         {agrupar(meus, (e) => grupoDe(d, e)).map((g) => (
@@ -708,8 +731,11 @@ function MeusExercicios() {
               <button key={e} onClick={() => (juntando ? marcar(e) : setAberto(e))} aria-pressed={juntando ? escolhidos.includes(e) : undefined}
                 className="w-full flex items-center gap-3 py-3 text-left border-t border-line first:border-t-0">
                 {juntando && <span className={`w-6 h-6 shrink-0 rounded-full grid place-items-center text-[13px] ${escolhidos.includes(e) ? "bg-ok text-[#031a14]" : "border-2 border-line text-transparent"}`} aria-hidden>✓</span>}
-                <span className="flex-1 min-w-0 line-clamp-2 leading-snug break-words">{e}</span>
-                {juntando ? <span className="text-[12px] text-ink3 shrink-0">{contaSeries(seriesDoExercicio(d, e))}</span> : <span className="text-ink3" aria-hidden>✎</span>}
+                <span className="flex-1 min-w-0">
+                  <span className="block line-clamp-2 leading-snug break-words">{e}</span>
+                  {!juntando && (() => { const m = melhorSerie(d, e); return m ? <span className="block text-[12px] text-ink3 num">recorde {num(m.kg)} kg × {m.reps}</span> : null; })()}
+                </span>
+                {juntando ? <span className="text-[12px] text-ink3 shrink-0">{contaSeries(seriesDoExercicio(d, e))}</span> : <span className="text-ink3 text-xl" aria-hidden>›</span>}
               </button>
             ))}
           </div>
@@ -791,7 +817,18 @@ function ExercicioSheet({ nome, onClose, onRenomeado, noTreino }: { nome: string
     onClose();
   }
   return (
-    <Sheet open onClose={onClose} title="Editar exercício">
+    <Sheet open onClose={onClose} title={noTreino ? "Editar exercício" : nome}>
+      {!noTreino && (
+        <>
+          <HistoricoDeCargas ex={nome} todos />
+          {sessoesDe(d, nome).length === 0 && <p className="text-[14px] text-ink3 px-1 mb-3">Ainda sem cargas anotadas neste exercício.</p>}
+          <label className="flex items-center gap-3 card p-3 mb-4">
+            <input type="checkbox" checked={ehUnilateral(d, nome)} onChange={(e) => update((dd) => setUnilateral(dd, nome, e.target.checked))} className="!w-5 !h-5 shrink-0 accent-[var(--meu)]" />
+            <span className="text-[14px]">Unilateral: anotar esquerdo e direito separados</span>
+          </label>
+          <div className="text-[13px] font-semibold text-ink2 px-1 mb-2">Nome e grupo</div>
+        </>
+      )}
       <label className="block mb-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Nome</span>
         <input value={novo} onChange={(e) => { setNovo(e.target.value); setJuntar(false); }} /></label>
       <label className="block mb-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Grupo muscular</span>
@@ -1049,24 +1086,67 @@ function RotinaForm({ r, paraDia, onClose }: { r: Routine | null; paraDia?: numb
 }
 
 /** Dentro do exercício do treino: o que você já levantou nele, com gráfico de linha da carga e o recorde. */
-function HistoricoDeCargas({ ex, antesDe }: { ex: string; antesDe: string }) {
+function HistoricoDeCargas({ ex, antesDe, todos }: { ex: string; antesDe?: string; todos?: boolean }) {
   const d = useData();
   const ss = sessoesDe(d, ex, antesDe);
   const melhor = melhorSerie(d, ex);
   if (!ss.length) return null;
   const rotulo = (x: string) => dataBR(x).slice(0, 5);
   return (
-    <Expandir className="mb-2 text-[14px]" titulo={`Histórico de cargas (${ss.length} treino${ss.length === 1 ? "" : "s"})`}>
+    <Expandir aberto={todos} className={todos ? "card p-3 mb-3 text-[14px]" : "mb-2 text-[14px]"} titulo={`Histórico de cargas (${ss.length} treino${ss.length === 1 ? "" : "s"})`}>
       <div className="mt-1">
         {melhor && <div className="text-[13px] text-ink2 mb-1">Recorde: <b>{num(melhor.kg)} kg × {melhor.reps}</b> em {rotulo(melhor.date)}</div>}
-        {ss.length >= 2 && <MiniTrend data={ss.slice(-12).map((x) => ({ label: rotulo(x.date), value: x.kg }))} unit="kg" />}
+        {ss.length >= 2 && <MiniTrend data={ss.slice(todos ? -30 : -12).map((x) => ({ label: rotulo(x.date), value: x.kg }))} unit="kg" />}
         <div className="divide-y divide-line">
-          {[...ss].reverse().slice(0, 6).map((x) => (
+          {[...ss].reverse().slice(0, todos ? 60 : 6).map((x) => (
             <div key={x.date} className="flex justify-between gap-3 py-1.5 text-[13px]">
               <span className="text-ink3 shrink-0">{rotulo(x.date)}</span>
-              <span className="num text-right min-w-0">{x.sets.map((s) => `${num(s.kg)}×${s.reps}`).join(", ")}</span>
+              <span className="num text-right min-w-0">{x.sets.map(fmtSerie).join(", ")}</span>
             </div>
           ))}
+        </div>
+      </div>
+    </Expandir>
+  );
+}
+
+/** Ao abrir um treino salvo: quais recordes ele bateu, e o que era antes. */
+function RecordesDoTreino({ w }: { w: Workout }) {
+  const d = useData();
+  const rs = recordesDe(d, w);
+  if (!rs.length) return <p className="text-[13px] text-ink3 px-1 -mt-1 mb-3">Nenhum recorde neste treino.</p>;
+  return (
+    <div className="card p-3 mb-3">
+      <div className="flex items-center gap-2 font-semibold text-ok"><Icone n="trofeu" tam={16} />{rs.length === 1 ? "Recorde neste treino" : `${rs.length} recordes neste treino`}</div>
+      {rs.map((r) => (
+        <div key={r.ex} className="text-[14px] mt-1.5">
+          <b>{r.ex}</b>: {r.tipo}
+          <span className="block text-[13px] text-ink2 num">{num(r.kg)} kg × {r.reps} (antes {num(r.antes.kg)} kg × {r.antes.reps})</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Peso do corpo: gráfico em linha e a lista de todos os registros, com a diferença para o anterior. */
+function HistoricoDoPeso() {
+  const d = useData();
+  const ws = fitOf(d).weights;
+  return (
+    <Expandir className="mt-3 text-[14px]" titulo={`Histórico (${ws.length} registros)`}>
+      <div className="mt-1">
+        <MiniTrend data={ws.slice(-30).map((x) => ({ label: dataBR(x.date).slice(0, 5), value: x.kg }))} unit="kg" nome="Peso" />
+        <div className="divide-y divide-line">
+          {[...ws].reverse().slice(0, 60).map((x, i, arr) => {
+            const ant = arr[i + 1];
+            const dif = ant ? x.kg - ant.kg : 0;
+            return (
+              <div key={x.date} className="flex justify-between gap-3 py-1.5 text-[13px]">
+                <span className="text-ink3">{dataBR(x.date)}</span>
+                <span className="num"><b>{num(x.kg)} kg</b>{ant && dif !== 0 && <span className="text-ink3"> ({dif > 0 ? "+" : "−"}{num(Math.abs(dif), 2)})</span>}</span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </Expandir>

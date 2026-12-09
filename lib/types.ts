@@ -159,7 +159,7 @@ export interface Workout {
   routineId?: string;
   note?: string;
   cardio?: Cardio; // o que você fez de cardio
-  sets: { ex: string; kg: number; reps: number; aq?: boolean }[]; // aq = aquecimento: não conta como série válida
+  sets: { ex: string; kg: number; reps: number; aq?: boolean; dir?: { kg: number; reps: number } }[]; // aq = aquecimento: não conta como série válida; dir = lado direito no exercício unilateral (kg/reps ficam sendo o esquerdo)
   nome?: string; // nome do treino quando a rotina dele não existe mais
   pend?: string[]; // exercícios do treino que ainda não têm série anotada (continuam ali ao editar)
 }
@@ -199,6 +199,7 @@ export interface Fit {
   weights: { date: string; kg: number }[];
   days: Record<string, string>; // "0" domingo … "6" sábado → id da rotina ("" = treino sem rotina); ausente = descanso
   dayExtra?: Record<string, DayExtra>; // ajustes de cada dia (ênfase, tempo, cardio, exercícios a mais)
+  unilateral?: Record<string, boolean>; // exercício (nome normalizado) anotado com esquerdo e direito separados
   semPredefinidos?: boolean; // os treinos pré-definidos antigos já foram tirados
   coisas?: Coisa[]; // comparações de peso que você criou
   corridas?: Corrida[];
