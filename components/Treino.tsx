@@ -12,6 +12,7 @@ import type { Cardio, Routine, Workout } from "@/lib/types";
 import { Bars3D, BarsChart, MiniTrend, TrendChart } from "./charts";
 import CalendarioTreino from "./CalendarioTreino";
 import CorridaAba from "./Corrida";
+import CordaAba from "./Corda";
 import { corridasOf, gerarPlano, planoDe, proximaSessao } from "@/lib/corrida";
 import { Ring } from "./Destaques";
 import { Icone } from "./Icones";
@@ -21,7 +22,7 @@ import { LinhaEquivalencia } from "./Equivalencia";
 import { fmtPeso } from "@/lib/pesos";
 import { act, Button, Card, Expandir, FilePick, Progress, Section, Segmented, Sheet, Title, toast } from "./ui";
 
-type Aba = "hoje" | "corrida" | "progresso" | "plano";
+type Aba = "hoje" | "corrida" | "corda" | "progresso" | "plano";
 const parse = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
 const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 const num = (v: number, max = 1) => v.toLocaleString("pt-BR", { maximumFractionDigits: max });
@@ -37,10 +38,11 @@ export default function Treino() {
     <div>
       <Title>Treino</Title>
       <div className="sticky top-0 z-20 -mx-4 px-4 pt-1 pb-2 bg-bg" style={{ paddingTop: "max(4px, env(safe-area-inset-top))" }}>
-        <Segmented value={aba} onChange={troca} options={[{ value: "hoje", label: "Hoje" }, { value: "corrida", label: "Corrida" }, { value: "progresso", label: "Progresso" }, { value: "plano", label: "Plano" }]} />
+        <Segmented value={aba} onChange={troca} options={[{ value: "hoje", label: "Hoje" }, { value: "corrida", label: "Corrida" }, { value: "corda", label: "Corda" }, { value: "progresso", label: "Progresso" }, { value: "plano", label: "Plano" }]} />
       </div>
       {aba === "hoje" && <Hoje onCorrida={() => troca("corrida")} />}
       {aba === "corrida" && <CorridaAba />}
+      {aba === "corda" && <CordaAba />}
       {aba === "progresso" && <Progresso />}
       {aba === "plano" && <Plano />}
     </div>

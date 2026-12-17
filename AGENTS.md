@@ -19,6 +19,7 @@ Leia também o `HANDOFF.md` (contexto e pendências) e o `README.md` (como rodar
 - Exercício unilateral: `dir` guarda o lado direito e `kg`/`reps` o esquerdo; um par conta como uma série. Volume e recordes usam `volumeDe` e `ladosDe`, nunca `kg * reps` direto.
 - Série de aquecimento (`aq`) não conta como série válida (semana, recorde, evolução); use `validas()`.
 - Abdômen foi retirado a pedido do usuário. Não recriar.
+- Pular corda (aba Corda no Treino): contas em `lib/corda.ts`, tela em `components/Corda.tsx`, dados em `fit.corda`. Os widgets do iPhone são do app do Claude e não leem os dados do Órbita.
 - Emoji: a corrida fica sem (pedido do usuário) e nas comparações de peso eles ficam. No visual do redesenho, categorias, navegação e botões usam desenhos de linha (`components/Icones.tsx`); emoji que o usuário escolher para categoria ou meta é respeitado.
 - Campos de tempo são sempre separados (horas, minutos, segundos): o teclado numérico do iPhone não tem ":".
 - Comparações de peso se revezam a cada dia (`sementeDoDia`), para não repetir sempre a mesma.

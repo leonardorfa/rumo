@@ -203,6 +203,7 @@ export interface Fit {
   semPredefinidos?: boolean; // os treinos pré-definidos antigos já foram tirados
   coisas?: Coisa[]; // comparações de peso que você criou
   corridas?: Corrida[];
+  corda?: { metaMin: number; log: { date: string; seg: number; pulos?: number }[] }; // pular corda, um registro por dia
   percursos?: Percurso[]; // percursos que você desenhou
   corrida?: PlanoCorrida; // prova, dias de corrida e comparações de distância
   exGroups?: Record<string, string>; // grupo muscular dos exercícios que você criou

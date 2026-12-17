@@ -1590,3 +1590,21 @@ console.log("recordes e treino ok");
   assert.ok(fs.readFileSync("components/Cdb.tsx", "utf8").includes("Próximos meses"), "CDB mostra os próximos meses");
 }
 console.log("unilateral e históricos ok");
+
+// ---- 2026-12-17: aba de pular corda ----
+{
+  const C = require("../lib/corda") as typeof import("../lib/corda");
+  let d = {} as never as import("../lib/types").Data;
+  d = C.registrarCorda(d, "2026-12-15", 600, 800);
+  d = C.registrarCorda(d, "2026-12-16", 300);
+  d = C.registrarCorda(d, "2026-12-16", 330, 400);
+  assert.deepEqual(C.cordaOf(d).log, [{ date: "2026-12-15", seg: 600, pulos: 800 }, { date: "2026-12-16", seg: 630, pulos: 400 }], "duas sessões no dia somam");
+  assert.equal(C.sequenciaCorda(d, "2026-12-17"), 2, "hoje sem pular ainda não quebra a sequência");
+  assert.equal(C.sequenciaCorda(d, "2026-12-18"), 0, "um dia inteiro sem pular quebra");
+  assert.equal(C.registrarCorda(d, "2026-12-17", 0), d, "sem tempo nem pulos não anota");
+  assert.deepEqual(C.semanaCorda(d, "2026-12-17").map((x) => x.feito), [false, false, false, false, true, true, false]);
+  assert.equal(C.cordaOf(C.apagarCorda(d, "2026-12-15")).log.length, 1);
+  const B = require("../lib/backup") as typeof import("../lib/backup");
+  assert.ok(B.temDados({ txs: [], father: [], config: { cdb: {} }, fit: { workouts: [], routines: [], weights: [], corda: C.cordaOf(d) } } as never), "só corda também conta: restaurar pergunta antes");
+}
+console.log("pular corda ok");

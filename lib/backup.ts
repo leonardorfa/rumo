@@ -8,7 +8,7 @@ const PW_KEY = "pdf-password";
 /** Há algo seu no aparelho que um backup substituiria? */
 export const temDados = (d: Data) =>
   !!(d.txs.length || d.father.length || d.config.accountBalance || d.goals?.length || d.receivables?.length || d.cripto?.length ||
-    d.config.cdb.tranches?.length || d.fit?.workouts.length || d.fit?.routines.length || d.fit?.weights.length || d.fit?.corridas?.length);
+    d.config.cdb.tranches?.length || d.fit?.workouts.length || d.fit?.routines.length || d.fit?.weights.length || d.fit?.corridas?.length || d.fit?.corda?.log.length);
 
 /** Restaura um .json de backup. Guarda a senha do PDF, se vier junto. */
 export async function restoreFile(f: File, confirmReplace = true): Promise<number> {
