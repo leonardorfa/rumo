@@ -19,7 +19,7 @@ import { setAnimOn } from "@/lib/anim";
 import { refreshCdi } from "@/lib/cdi";
 import { coresVars } from "@/lib/cores";
 import { latestMonth } from "@/lib/stats";
-import { getData, useData } from "@/lib/store";
+import { fantasiaOn, getData, useData } from "@/lib/store";
 
 type Tab = "home" | "extrato" | "pai" | "meta" | "treino" | "cdb" | "mais";
 const TABS: { id: Tab; label: string; icon: NomeIcone }[] = [
@@ -96,7 +96,8 @@ export default function App() {
   if (travaValida(d.config.lock) && !aberto) return <Lock onOpen={() => setAberto(true)} />;
 
   return (
-    <HideCtx.Provider value={hidden}>
+    <HideCtx.Provider value={hidden && !fantasiaOn()}>
+      {fantasiaOn() && <div className="fixed top-0 inset-x-0 z-40 text-center text-[11px] font-semibold bg-[var(--brand)] text-[var(--on-brand)] py-0.5" style={{ paddingTop: "env(safe-area-inset-top)" }}>Modo fantasia: os números são inventados</div>}
       <span className="fixed top-0.5 right-1.5 z-40 text-[10px] text-ink3 opacity-60 pointer-events-none select-none" aria-hidden>v{process.env.NEXT_PUBLIC_VERSION}</span>
       <main className="mx-auto max-w-[480px] px-4 pb-tab" style={{ paddingTop: "env(safe-area-inset-top)" }}>
         {empty && tab === "home" ? (

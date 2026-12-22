@@ -194,7 +194,7 @@ export function deleteRoutine(d: Data, id: string): Data {
 export function saveWorkout(d: Data, w: Workout): Data {
   const ws = fitOf(d).workouts;
   const id = w.id || uid();
-  const limpo = { ...w, id, sets: w.sets.filter((s) => s.ex && s.kg >= 0 && (s.reps > 0 || (s.dir?.reps ?? 0) > 0)) };
+  const limpo = { ...w, id, sets: w.sets.filter((s) => s.ex && s.kg >= 0 && (s.reps > 0 || (s.dir?.reps ?? 0) > 0 || (s.aq && s.kg > 0))) };
   if (!limpo.cardio || limpo.cardio.min <= 0) delete limpo.cardio;
   if (!limpo.pend?.length) delete limpo.pend;
   return setFit(d, { workouts: (ws.some((x) => x.id === id) ? ws.map((x) => (x.id === id ? limpo : x)) : [...ws, limpo]).sort((a, b) => (a.date < b.date ? -1 : 1)) });
@@ -214,13 +214,18 @@ export const ladosDe = (s: Lado & { dir?: Lado }): Lado[] => [{ kg: s.kg, reps: 
 export const volumeDe = (s: Lado & { dir?: Lado }) => ladosDe(s).reduce((a, x) => a + x.kg * x.reps, 0);
 const n1 = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 /** "40×10", ou "E 20×10 · D 20×9" no unilateral. */
-export const fmtSerie = (s: Lado & { dir?: Lado }) => (s.dir ? `E ${s.reps ? `${n1(s.kg)}×${s.reps}` : "—"} · D ${n1(s.dir.kg)}×${s.dir.reps}` : `${n1(s.kg)}×${s.reps}`);
+export const fmtSerie = (s: Lado & { dir?: Lado }) => (s.dir ? `E ${s.reps ? `${n1(s.kg)}×${s.reps}` : "—"} · D ${n1(s.dir.kg)}×${s.dir.reps}` : s.reps ? `${n1(s.kg)}×${s.reps}` : `${n1(s.kg)} kg`);
 /** Exercício anotado lado a lado: o que você escolheu ou, sem escolha, se já foi anotado assim. */
 export function ehUnilateral(d: Data, ex: string): boolean {
   const m = fitOf(d).unilateral?.[norm(ex)];
   return m ?? fitOf(d).workouts.some((w) => w.sets.some((s) => s.dir && norm(s.ex) === norm(ex)));
 }
 export const setUnilateral = (d: Data, ex: string, on: boolean): Data => setFit(d, { unilateral: { ...(fitOf(d).unilateral ?? {}), [norm(ex)]: on } });
+/** Série nova: repete carga e repetições da série anterior (a última que não é aquecimento), nos dois lados. */
+export function novaSerie<T extends { kg: string; reps: string; kgD?: string; repsD?: string; aq?: boolean }>(sets: T[]): { kg: string; reps: string; kgD?: string; repsD?: string } {
+  const u = [...sets].reverse().find((x) => !x.aq) ?? sets[sets.length - 1];
+  return { kg: u?.kg ?? "", reps: u?.reps ?? "", ...(u?.kgD || u?.repsD ? { kgD: u.kgD ?? "", repsD: u.repsD ?? "" } : {}) };
+}
 /** Séries que contam (aquecimento fica de fora). */
 export const validas = <T extends { aq?: boolean }>(sets: T[]): T[] => sets.filter((s) => !s.aq);
 

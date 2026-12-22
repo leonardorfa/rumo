@@ -4,6 +4,7 @@ import { catName, typeOf } from "./categories";
 import { localDay } from "./format";
 import type { ProjectionInput } from "./projections";
 import { semPredefinidos } from "./predefinidos";
+import { demoData } from "./demo";
 import type { Bill, CdbTranche, Config, Data, Envelope, FatherEntry, Invoice, ParsedTransaction, Receivable, Rule, Tx } from "./types";
 
 const KEY = "financas:v1";
@@ -87,7 +88,23 @@ function withDefaults(d: Data): Data {
   return semPredefinidos(config.rendaFixa > 0 && !(config.cdb.tranches ?? []).length ? migrarParaAplicacoes(out) : out);
 }
 
+// ---------- modo fantasia: números inventados, só na memória, para mostrar o app ----------
+const FANTASIA = "rumo-fantasia";
+let fantasia: boolean | null = null;
+let demoCache: Data | null = null;
+export const fantasiaOn = () => (fantasia ??= typeof localStorage !== "undefined" && lsGet(FANTASIA) === "1");
+export function setFantasia(on: boolean) {
+  fantasia = on;
+  demoCache = null;
+  lsSet(FANTASIA, on ? "1" : "0");
+  listeners.forEach((l) => l());
+}
+
 export function getData(): Data {
+  if (fantasiaOn()) {
+    if (!cache) cache = read();
+    return (demoCache ??= demoData(cache));
+  }
   if (!cache) {
     cache = read();
     // Pede ao iOS para não apagar os dados sob pouca memória.
@@ -116,6 +133,7 @@ export function listSnapshots(): Snap[] {
 }
 /** Guarda o estado atual como ponto de volta (antes de restaurar, importar ou trocar algo grande). */
 export function snapshotNow(d: Data = getData()) {
+  if (fantasiaOn()) return; // nunca guarda os números inventados como ponto de volta
   let list = [{ t: Date.now(), tx: d.txs.length, json: JSON.stringify(d) }, ...listSnapshots()].slice(0, SNAP_KEEP);
   // se estourar o espaço do aparelho, abre mão dos mais antigos
   while (list.length && !lsSet(SNAPS, JSON.stringify(list))) list = list.slice(0, -1);
@@ -132,6 +150,7 @@ export function restoreSnapshot(i: number): boolean {
 }
 
 export function setData(d: Data) {
+  if (fantasiaOn()) { demoCache = d; listeners.forEach((l) => l()); return; } // no modo fantasia nada vai para o aparelho
   const antes = cache;
   cache = d;
   const json = JSON.stringify(d);

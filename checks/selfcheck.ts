@@ -1608,3 +1608,31 @@ console.log("unilateral e históricos ok");
   assert.ok(B.temDados({ txs: [], father: [], config: { cdb: {} }, fit: { workouts: [], routines: [], weights: [], corda: C.cordaOf(d) } } as never), "só corda também conta: restaurar pergunta antes");
 }
 console.log("pular corda ok");
+
+// ---- 2026-12-22: aquecimento com peso, série nova repete, E/D lembrado, progresso por série, modo fantasia ----
+{
+  const L = require("../lib/life") as typeof import("../lib/life");
+  const S = require("../lib/store") as typeof import("../lib/store");
+  const fs2 = require("fs") as typeof import("fs");
+  let d = { version: 1, txs: [], father: [], rules: [], config: CONFIG_DO_APP, lastBackup: null } as Data;
+  d = L.saveWorkout(d, { id: "", date: "2026-12-20", sets: [{ ex: "Supino", kg: 20, reps: 0, aq: true }, { ex: "Supino", kg: 40, reps: 10 }] });
+  const ws = L.fitOf(d).workouts[0].sets;
+  assert.equal(ws.length, 2, "aquecimento só com o peso (sem repetições) é salvo");
+  assert.equal(L.fmtSerie(ws[0]), "20 kg", "aquecimento sem repetições aparece só com o peso");
+  assert.equal(L.validas(ws).length, 1, "o aquecimento continua fora das séries válidas");
+  assert.equal(L.lastSets(d, "Supino")!.sets[0].kg, 20, "o peso do aquecimento volta na próxima vez");
+  assert.deepEqual(L.novaSerie([{ kg: "40", reps: "10", kgD: "38", repsD: "9" }]), { kg: "40", reps: "10", kgD: "38", repsD: "9" }, "série nova repete esquerdo e direito");
+  assert.deepEqual(L.novaSerie([{ kg: "40", reps: "10" }, { kg: "20", reps: "", aq: true }]), { kg: "40", reps: "10" }, "série nova copia a última série válida, não o aquecimento");
+  const tr = fs2.readFileSync("components/Treino.tsx", "utf8");
+  assert.ok(tr.includes("setUnilateral(a, e, true)"), "salvar com os dois lados marca o exercício como esquerdo e direito");
+  assert.ok(tr.includes("porDia.get(x.date)"), "o progresso mostra as cargas de cada treino");
+  assert.ok(/pesos\.length >= 2 && <HistoricoDoPeso \/>/.test(tr), "o progresso mostra o histórico do peso");
+  S.setFantasia(true);
+  const fake = S.getData();
+  assert.ok(fake.txs.length > 20 && (fake.fit?.workouts.length ?? 0) > 10, "modo fantasia traz números inventados em todas as áreas");
+  assert.equal(fake.config.lock, S.DEFAULT_CONFIG.lock, "a trava continua a sua no modo fantasia");
+  S.setData({ ...fake, txs: [] });
+  S.setFantasia(false);
+  assert.equal(S.getData().txs.length, 0, "desligar volta aos dados reais e o que se mexeu na fantasia não fica");
+}
+console.log("aquecimento, série nova e fantasia ok");

@@ -1,6 +1,6 @@
 import { localDay } from "./format";
 import { catName } from "./categories";
-import { exportBackup, getData, parseBackup, resetChanges, setData, snapshotNow } from "./store";
+import { exportBackup, fantasiaOn, getData, parseBackup, resetChanges, setData, snapshotNow } from "./store";
 import type { Data } from "./types";
 
 const PW_KEY = "pdf-password";
@@ -47,6 +47,7 @@ export async function shareFile(file: File): Promise<boolean> {
 }
 
 export async function saveBackup(): Promise<boolean> {
+  if (fantasiaOn()) { alert("Desligue o modo fantasia para salvar o backup: agora o app mostra números inventados."); return false; }
   const d = getData();
   const ok = await shareFile(new File([exportBackup(d)], `orbita-backup-${localDay()}.json`, { type: "application/json" }));
   if (ok) {
@@ -73,4 +74,4 @@ export function toCsv(d: Data): string {
 }
 
 export const exportCsv = () =>
-  shareFile(new File([toCsv(getData())], `orbita-${localDay()}.csv`, { type: "text/csv" }));
+  fantasiaOn() ? (alert("Desligue o modo fantasia para exportar a planilha."), Promise.resolve(false)) : shareFile(new File([toCsv(getData())], `orbita-${localDay()}.csv`, { type: "text/csv" }));

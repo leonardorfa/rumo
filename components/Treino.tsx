@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { shareFile } from "@/lib/backup";
 import { localDay } from "@/lib/format";
 import {
-  rascunhoChave, seriesFaltando, parecidosCom, renomearExercicio, nomeOcupado, trocarNoTreino, recuperarNomes, validas, alvosOf, feitoNaSemana, mesmoEx, juntarVarios, seriesDoExercicio, agrupar, buildIcs, deleteRoutine, GRUPOS, grupoDaRotina, grupoDe, setExGroup, planForDay, setDayExtra, deleteWeight, deleteWorkout, exerciseHistory, fitOf, goalStatus, knownExercises, lastSets, logWeight,
+  rascunhoChave, novaSerie, seriesFaltando, parecidosCom, renomearExercicio, nomeOcupado, trocarNoTreino, recuperarNomes, validas, alvosOf, feitoNaSemana, mesmoEx, juntarVarios, seriesDoExercicio, agrupar, buildIcs, deleteRoutine, GRUPOS, grupoDaRotina, grupoDe, setExGroup, planForDay, setDayExtra, deleteWeight, deleteWorkout, exerciseHistory, fitOf, goalStatus, knownExercises, lastSets, logWeight,
   recordesDe, recordsOf, melhorSerie, sessoesDe, ehUnilateral, setUnilateral, fmtSerie, saveRoutine, saveWorkout, setTrainingDay, setTrainingTime, SUGESTOES, weekStats, weeklyVolume, weightTrend, WEEKDAYS,
 } from "@/lib/life";
 import { getData, parseBackup, update, useData } from "@/lib/store";
@@ -276,7 +276,7 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
   }, [blocos]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (i: number, j: number, p: Partial<Bloco["sets"][number]>) =>
     setBlocos(blocos.map((b, x) => (x !== i ? b : { ...b, sets: b.sets.map((s, y) => (y === j ? { ...s, ...p } : s)) })));
-  const temReps = (s: Bloco["sets"][number]) => parse(s.reps) > 0 || parse(s.repsD ?? "") > 0;
+  const temReps = (s: Bloco["sets"][number]) => parse(s.reps) > 0 || parse(s.repsD ?? "") > 0 || (!!s.aq && parse(s.kg || "0") > 0);
   const total = blocos.reduce((a, b) => a + validas(b.sets).filter(temReps).length, 0);
   const aquec = blocos.reduce((a, b) => a + b.sets.filter((s) => s.aq && temReps(s)).length, 0);
   const temCardio = Number.isFinite(parse(cMin)) && parse(cMin) > 0;
@@ -294,7 +294,7 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
         const rd = Math.round(parse(s.repsD ?? "")), kd = parse(s.kgD || "0");
         const dir = uni && rd > 0 && Number.isFinite(kd) ? { kg: kd, reps: rd } : undefined;
         return { ex: b.ex, kg: parse(s.kg || "0"), reps: Math.round(parse(s.reps)) || 0, ...(dir ? { dir } : {}), ...(s.aq ? { aq: true } : {}) };
-      }).filter((s) => (s.reps > 0 || !!s.dir) && Number.isFinite(s.kg));
+      }).filter((s) => (s.reps > 0 || !!s.dir || (s.aq && s.kg > 0)) && Number.isFinite(s.kg));
     });
     if (!sets.length && !temCardio && !blocos.length) return;
     try { if (chaveRascunho) localStorage.removeItem(chaveRascunho); } catch { /* ok */ }
@@ -303,8 +303,9 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
     const cardio: Cardio | undefined = Number.isFinite(min) && min > 0 ? { tipo: cTipo.trim() || "Cardio", min } : undefined;
     const novo: Workout = { id: w?.id ?? "", date: data, routineId: rotId || undefined, note: nota.trim() || undefined, cardio, sets, pend, ...(w?.nome && !rotId ? { nome: w.nome } : {}) };
     let recs: string[] = [];
+    const lados = [...new Set(sets.filter((s) => s.dir).map((s) => s.ex))];
     act(() => (recs.length ? `Recorde: ${recs.join(", ")}` : "Treino salvo"), (dd) => {
-      const out = saveWorkout(dd, novo);
+      const out = lados.reduce((a, e) => setUnilateral(a, e, true), saveWorkout(dd, novo));
       const salvo = fitOf(out).workouts.find((x) => (w ? x.id === w.id : x.date === data && x.sets.length === sets.length && x.sets[0]?.ex === sets[0]?.ex)) ?? novo;
       recs = recordesDe(out, salvo).map((r) => `${r.ex} (${r.tipo})`);
       return out;
@@ -369,7 +370,7 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
               ))}
             </div>
             <div className="grid grid-cols-2 gap-2 mt-2">
-              <Button className="!h-9" onClick={() => setBlocos(blocos.map((x, y) => { if (y !== i) return x; const u = x.sets[x.sets.length - 1]; return { ...x, sets: [...x.sets, { kg: u?.kg ?? "", reps: u?.reps ?? "" }] }; }))}>+ série</Button>
+              <Button className="!h-9" onClick={() => setBlocos(blocos.map((x, y) => { if (y !== i) return x; return { ...x, sets: [...x.sets, novaSerie(x.sets)] }; }))}>+ série</Button>
               <Button className="!h-9" onClick={() => setBlocos(blocos.map((x, y) => (y === i ? { ...x, sets: [{ kg: "", reps: "", aq: true }, ...x.sets] } : x)))}>+ aquecimento</Button>
             </div>
             <p className="text-[11px] text-ink3 mt-1">Aq marcado = aquecimento, não conta nas séries da semana.{uni ? " E = esquerdo, D = direito, cada um com a sua carga." : ""}</p>
@@ -526,6 +527,7 @@ function Progresso() {
   const [ex, setEx] = useState("");
   const atual = ex && comHist.includes(ex) ? ex : comHist[0] ?? "";
   const h = atual ? exerciseHistory(d, atual) : [];
+  const porDia = new Map((atual ? sessoesDe(d, atual) : []).map((x) => [x.date, x.sets]));
   const meta = (d.goals ?? []).find((g) => g.kind === "weight");
   const vol = weeklyVolume(d, 8);
   const pesos = f.weights.slice(-40);
@@ -536,6 +538,7 @@ function Progresso() {
         {pesos.length >= 2
           ? <TrendChart name="Peso" fmt={(v) => `${num(v)} kg`} goal={meta?.target} data={pesos.map((w) => ({ label: dataBR(w.date).slice(0, 5), value: w.kg }))} />
           : <div className="text-ink2">Registre pelo menos 2 pesos para ver o gráfico.</div>}
+        {pesos.length >= 2 && <HistoricoDoPeso />}
       </Card>
 
       <PesoLevantado />
@@ -567,11 +570,14 @@ function Progresso() {
             </div>
             <div className="divide-y divide-line">
               {[...h].reverse().slice(0, 8).map((x) => (
-                <div key={x.date} className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 py-2 text-[14px]">
-                  <span className="text-ink2">{dataBR(x.date).slice(0, 5)}</span>
-                  <span className="text-right num">{num(x.kg)} kg</span>
-                  <span className="text-right num">{num(x.rm)}</span>
-                  <span className="text-right num text-ink2">{x.volume.toLocaleString("pt-BR")}</span>
+                <div key={x.date} className="py-2 text-[14px]">
+                  <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3">
+                    <span className="text-ink2">{dataBR(x.date).slice(0, 5)}</span>
+                    <span className="text-right num">{num(x.kg)} kg</span>
+                    <span className="text-right num">{num(x.rm)}</span>
+                    <span className="text-right num text-ink2">{x.volume.toLocaleString("pt-BR")}</span>
+                  </div>
+                  <div className="text-[12px] text-ink3 num mt-0.5">{(porDia.get(x.date) ?? []).map(fmtSerie).join(", ")}</div>
                 </div>
               ))}
             </div>

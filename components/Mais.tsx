@@ -9,7 +9,7 @@ import { etapaPdf, LeituraDemorou, NeedsPassword, pdfToText } from "@/lib/pdf";
 import { parseInvoiceText, type ParsedInvoice } from "@/lib/invoice";
 import { faceIdSupported, hashPin, registerFaceId, travaValida } from "@/lib/lock";
 import { prettyName } from "@/lib/classifier";
-import { addCategory, cdbNet, cdbPrincipalNow, conferirCdb, deleteInvoice, invoiceOpen, toggleInvoicePaid, deleteCategory, deleteRule, editCategory, importInvoice, importParsed, changesSinceBackup, getData, lastCdi, listSnapshots, rendaFixaNow, restoreSnapshot, setData, setLock, update, useData, type ImportStats } from "@/lib/store";
+import { fantasiaOn, setFantasia, addCategory, cdbNet, cdbPrincipalNow, conferirCdb, deleteInvoice, invoiceOpen, toggleInvoicePaid, deleteCategory, deleteRule, editCategory, importInvoice, importParsed, changesSinceBackup, getData, lastCdi, listSnapshots, rendaFixaNow, restoreSnapshot, setData, setLock, update, useData, type ImportStats } from "@/lib/store";
 import { refreshCdi } from "@/lib/cdi";
 import { importSetup } from "@/lib/life";
 import { aiConfig, apagarChave, chaveMascarada, MODELO_PADRAO, saveAiConfig } from "@/lib/ai";
@@ -414,6 +414,7 @@ function Settings({ cfg, goCdb }: { cfg: Config; goCdb: () => void }) {
           title: "Seu nome", fields: [{ key: "v", label: "Como o app te chama (as 2 primeiras letras viram o ícone)", kind: "text", value: p.name }],
           onSave: (v) => setP({ name: String(v.v).trim() }),
         })} />
+        <Row label="Modo fantasia" sub="troca todos os números do app por números inventados, para mostrar o app a alguém. Os seus dados não são mexidos e voltam ao desligar" value={fantasiaOn() ? "ligado" : "desligado"} onClick={() => setFantasia(!fantasiaOn())} />
         <Row label="Abrir com valores escondidos" value={p.hideOnStart ? "sim" : "não"} onClick={() => setP({ hideOnStart: !p.hideOnStart })} />
         <Row label="O que te devem conta no meu dinheiro" value={p.countReceivables ? "sim" : "não"} onClick={() => setP({ countReceivables: !p.countReceivables })} />
         <Row label="Fatura do cartão em aberto desconta do meu dinheiro" sub={p.countInvoices ? "ligado: a fatura importada e não paga sai do disponível" : "desligado: a fatura não mexe em nada (o pagamento aparece no extrato)"} value={p.countInvoices ? "sim" : "não"} onClick={() => setP({ countInvoices: !p.countInvoices })} />
