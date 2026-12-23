@@ -104,7 +104,7 @@ export default function Assistente({ onClose }: { onClose: () => void }) {
         {erro && <div className="text-alert text-[14px] px-1">{erro}</div>}
         <div ref={fim} />
       </div>
-      <div className="sticky bottom-0 bg-bg pt-2 pb-1">
+      <div className="rodape pt-2">
         <div className="flex gap-2">
           <input value={txt} onChange={(e) => setTxt(e.target.value)} placeholder="Sua pergunta" className="flex-1 min-w-0"
             onKeyDown={(e) => e.key === "Enter" && enviar(txt)} />

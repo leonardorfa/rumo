@@ -1531,7 +1531,7 @@ console.log("barra do km ok");
   assert.ok(/partes\.length === 3 \? "grid-cols-3" : "grid-cols-2"/.test(home), "quatro partes do dinheiro viram duas colunas");
   assert.ok(/shrink-0 text-right">\s*<Money v=\{b\.amount\}/.test(home), "valor e situação da conta fixa ficam um sobre o outro");
   assert.ok(/<h2 className="min-w-0 /.test(ui) && /shrink-0 text-link font-semibold h-9 px-2">Fechar/.test(ui), "título comprido não espreme o Fechar");
-  assert.ok(!ui.includes("⌄") && /<Icone n="baixo"/.test(ui), "a seta de abrir é um desenho (o caractere aparecia como a letra v)");
+  assert.ok(!ui.includes("⌄") && /<Icone n="abrir"/.test(ui), "a seta de abrir é um desenho (o caractere aparecia como a letra v)");
   assert.ok(/max-\[359px\]:grid-cols-1/.test(ler("components/charts.tsx")), "a legenda da rosca vai para baixo na tela estreita");
 }
 console.log("tela pequena ok");
@@ -1636,3 +1636,198 @@ console.log("pular corda ok");
   assert.equal(S.getData().txs.length, 0, "desligar volta aos dados reais e o que se mexeu na fantasia não fica");
 }
 console.log("aquecimento, série nova e fantasia ok");
+
+// ---- 2026-12-22: curadoria completa. Cada item roda separado: se vários quebrarem, aparecem todos. ----
+{
+  const S = require("../lib/store") as typeof import("../lib/store");
+  const L = require("../lib/life") as typeof import("../lib/life");
+  const F = require("../lib/format") as typeof import("../lib/format");
+  const I = require("../lib/insights") as typeof import("../lib/insights");
+  const fs = require("fs") as typeof import("fs");
+  const ler = (f: string) => fs.readFileSync(f, "utf8");
+  const base = (x: Partial<Data> = {}): Data => ({ version: 1, txs: [], father: [], rules: [], receivables: [], config: CONFIG_DO_APP, lastBackup: null, ...x } as Data);
+  const compra = (description: string, amount: number, date = "2026-11-10") => ({ date, description, amount });
+  const comMemoria = (inicio: Record<string, string>, fn: (mem: Map<string, string>) => void) => {
+    const g = globalThis as unknown as { localStorage?: unknown };
+    const antes = g.localStorage, mem = new Map(Object.entries(inicio));
+    g.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    try { S.recarregar(null); fn(mem); } finally { g.localStorage = antes; S.recarregar(null); S.leitura.defeito = false; }
+  };
+  const casos: [string, () => void][] = [
+    ["desfazer não grava a fantasia nos dados reais", () => comMemoria({}, (mem) => {
+      S.setData(base({ txs: [{ id: "real", date: "2026-11-01", description: "REAL", amount: -1, category: "var_bar" }] as never }));
+      S.setFantasia(true);
+      const desfaz = S.desfazerPara(S.getData());
+      S.setFantasia(false);
+      assert.equal(desfaz(), false);
+      assert.deepEqual(S.getData().txs.map((t) => t.id), ["real"]);
+      assert.ok(mem.get("financas:v1")!.includes("REAL"));
+      assert.ok(/desfazerPara\(getData\(\)\)/.test(ler("components/ui.tsx")));
+    })],
+    ["dados que não abrem são guardados e volta a última cópia boa", () => comMemoria({
+      "financas:v1": "{quebrado", "rumo-snaps": JSON.stringify([{ t: 2, json: "{ruim" }, { t: 1, json: JSON.stringify(base({ config: { ...CONFIG_DO_APP, accountBalance: 77 } })) }]),
+    }, (mem) => {
+      assert.equal(S.getData().config.accountBalance, 77);
+      assert.equal(mem.get(S.DEFEITO), "{quebrado");
+      assert.equal(S.leitura.defeito, true);
+    })],
+    ["transação sem descrição e lista faltando não derrubam os dados", () => comMemoria({
+      "financas:v1": JSON.stringify({ version: 1, txs: [{ id: "a", date: "2026-11-01", amount: -5, category: "var_bar" }], father: null, config: { accountBalance: 5 } }),
+    }, () => { assert.equal(S.getData().txs.length, 1); assert.deepEqual(S.getData().father, []); assert.equal(S.leitura.defeito, false); })],
+    ["outra aba gravou: esta relê antes de gravar por cima", () => comMemoria({}, (mem) => {
+      S.setData(base());
+      mem.set("financas:v1", JSON.stringify(base({ config: { ...CONFIG_DO_APP, accountBalance: 123 } })));
+      S.recarregar("financas:v1");
+      assert.equal(S.getData().config.accountBalance, 123);
+      assert.ok(/addEventListener\("storage"/.test(ler("lib/store.ts")));
+    })],
+    ["número com ponto decimal não vira milhar", () => {
+      assert.deepEqual(["12.5", "12,5", "1.234", "1.234,56", "1234.56", "R$ 1.500", "0.125", "1,234.56", "101.5", "1.234.567"].map(F.lerNumero), [12.5, 12.5, 1234, 1234.56, 1234.56, 1500, 0.125, 1234.56, 101.5, 1234567]);
+      assert.ok(Number.isNaN(F.lerNumero("")));
+      for (const f of fs.readdirSync("components")) assert.ok(!/replace\(\/\\\.\/g, ""\)\.replace\(","/.test(ler(`components/${f}`)), `${f} usa o leitor único`);
+    }],
+    ["duas compras iguais no mesmo dia entram as duas, e reimportar não repete", () => {
+      const x = [compra("CAFE", -5), compra("CAFE", -5), compra("OUTRO", -7)];
+      const um = importParsed(base(), x, null, "2026-11-10").data;
+      assert.equal(um.txs.length, 3);
+      assert.equal(importParsed(um, x, null, "2026-11-10").data.txs.length, 3);
+      const f1 = importInvoice(base(), x).data;
+      assert.equal(f1.txs.length, 3);
+      assert.equal(importInvoice(f1, x).imported, 0);
+    }],
+    ["compra dividida não volta ao reimportar", () => {
+      const x = [compra("MERCADO", -30), compra("MERCADO", -30)];
+      let d = importParsed(base(), x, null, "2026-11-10").data;
+      d = splitTx(d, d.txs[0].id, [{ amount: -10, category: "var_food" }, { amount: -20, category: "fathers_expense" }]);
+      assert.equal(importParsed(d, x, null, "2026-11-10").data.txs.length, 3);
+    }],
+    ["lançamento manual igual ao do extrato vira o do extrato, sem sumir", () => {
+      const d = addManual(base(), { date: "2026-11-10", description: "CAFE", amount: -5, category: "var_food" });
+      const r = importParsed(d, [compra("CAFE", -5)], null, "2026-11-10").data;
+      assert.equal(r.txs.length, 1);
+      assert.ok(!r.txs[0].manual);
+    }],
+    ["a data da compra na fatura não vira parcela", () => {
+      const p = parseInvoiceText("Vencimento 10/12/2026\n12/11 LOJA AZUL 50,00\n13/11 LOJA VERDE 2/5 80,00", 2026).purchases;
+      assert.deepEqual(p.map((x) => x.installment), [undefined, "2/5"]);
+    }],
+    ["apagar a entrada de quem pagou reabre a dívida, e corrigir acompanha", () => {
+      let d = S.addReceivable(base(), { person: "Ana", description: "a", amount: 30, date: "2026-11-01", saiuDaConta: false });
+      d = S.addReceivable(d, { person: "Ana", description: "b", amount: 20, date: "2026-11-02", saiuDaConta: false });
+      d = S.payPerson(d, "Ana", { amount: 50, date: "2026-11-05", entrouNaConta: true });
+      assert.equal(S.receivablesOpen(d), 0);
+      assert.equal(d.txs.length, 1);
+      const t = d.txs[0];
+      assert.equal(S.receivablesOpen(deleteTx(d, t.id)), 50);
+      const e = editManual(d, t.id, { date: t.date, description: t.description, amount: 35, category: "income_debt" });
+      assert.equal(S.receivablesOpen(e), 15);
+      assert.equal(S.receivablesOpen(deleteTx(e, e.txs[0].id)), 50);
+    }],
+    ["patrimônio dos meses passados conta cripto e o que te deviam", () => {
+      const c = { id: "x", symbol: "BTC", name: "BTC", qty: 1, avgCost: 100, price: 100 };
+      const d = base({ txs: [{ id: "v", date: "2026-08-02", description: "X", amount: 0, category: "var_bar" }] as never, cripto: [c] as never, receivables: [{ id: "r", person: "A", description: "", amount: 40, date: "2026-07-01", payments: [] }] as never });
+      const h = netWorthHistory(d, 3, new Date("2026-11-20T12:00:00"));
+      assert.ok(h.length >= 3, "tem meses passados");
+      assert.equal(h[0].value, h[h.length - 1].value);
+      assert.equal(h[h.length - 1].value, 140);
+    }],
+    ["mês andando compara com o anterior até o mesmo dia", () => {
+      const tx = (date: string, amount: number) => ({ id: date, date, description: "X", amount, category: "var_bar" }) as never;
+      const txs = [tx("2026-10-05", -10), tx("2026-10-25", -90), tx("2026-11-04", -10)];
+      assert.deepEqual(categoryTable(txs, "2026-11", new Date("2026-11-10T12:00:00")), [{ key: "var_bar", value: 10, prev: 10 }]);
+      assert.equal(categoryTable(txs, "2026-11", new Date("2026-12-10T12:00:00"))[0].prev, 100);
+      assert.ok(/variableSpend\(mesAnterior\(/.test(ler("components/Home.tsx")));
+      assert.equal(I.mesAnterior(txs, "2026-11", new Date("2026-11-10T12:00:00")).length, 1);
+    }],
+    ["trocar a categoria para CDB cria a aplicação e desfazer a troca tira", () => {
+      const cfg = { ...CONFIG_DO_APP, cdb: { ...CONFIG_DO_APP.cdb, tranches: [{ id: "t0", name: "CDB", date: "2026-10-01", principal: 100, pct: 100 }] } } as never;
+      let d = importParsed(base({ config: cfg }), [compra("PIX FULANO", -200)], null, "2026-11-10").data;
+      const id = d.txs[0].id;
+      d = recategorize(d, id, "savings_cdb", false).data;
+      assert.deepEqual(d.config.cdb.tranches!.map((t) => [t.principal, t.txId ?? null]), [[100, null], [200, id]]);
+      assert.equal(recategorize(d, id, "savings_invest", false).data.config.cdb.tranches!.length, 2);
+      assert.deepEqual(recategorize(d, id, "var_bar", false).data.config.cdb.tranches!.map((t) => t.principal), [100]);
+    }],
+    ["CDB com mais de 400 dias úteis continua rendendo", () => {
+      const itens = (hoje: string) => S.cdbItens(base({ config: { ...CONFIG_DO_APP, cdb: { ...CONFIG_DO_APP.cdb, cdiAnnual: 13.65, cdiDaily: {}, tranches: [{ id: "t", name: "CDB", date: "2024-01-01", principal: 1000, pct: 100 }] } } as never }), new Date(hoje + "T12:00:00"));
+      assert.ok(itens("2026-11-20")[0].value > itens("2026-02-20")[0].value + 50);
+    }],
+    ["segundo treino do dia olha o primeiro, e o dia aparece uma vez só", () => {
+      let d = base();
+      const t = (kg: number, reps: number) => { d = L.saveWorkout(d, { id: "", date: "2026-11-10", sets: [{ ex: "Supino", kg, reps }] }); };
+      t(40, 10); t(50, 10);
+      const w = L.fitOf(d).workouts;
+      assert.deepEqual([L.recordsOf(d, w[0]), L.recordsOf(d, w[1])], [[], ["Supino"]]);
+      assert.equal(L.exerciseHistory(d, "Supino").length, 1);
+      assert.equal(L.sessoesDe(d, "Supino").length, 1);
+    }],
+    ["juntar exercícios leva a marca de esquerdo e direito", () => {
+      const d = L.juntarExercicios(L.setUnilateral(base(), "Rosca uni", true), "Rosca uni", "Rosca");
+      assert.equal(L.ehUnilateral(d, "Rosca"), true);
+    }],
+    ["o grupo do exercício não depende de maiúscula nem de acento", () => {
+      let d = L.setExGroup(base(), "Zzz exótico", "Costas");
+      assert.equal(L.grupoDe(d, "ZZZ Exotico"), "Costas");
+      d = L.setExGroup(d, "zzz exotico", "Peito");
+      assert.equal(L.grupoDe(d, "Zzz exótico"), "Peito");
+    }],
+    ["treino editado pergunta antes de fechar e o lado direito digitado não some", () => {
+      const tr = ler("components/Treino.tsx");
+      assert.ok(tr.includes("estado !== inicial && !window.confirm"));
+      assert.ok(tr.includes("|| b.sets.some((s) => !!s.repsD)"));
+    }],
+    ["modo fantasia não busca o CDI e as listas saem em ordem de data", () => {
+      assert.ok(/if \(fantasiaOn\(\)\) return/.test(ler("lib/cdi.ts")));
+      const { corridasOf } = require("../lib/corrida") as typeof import("../lib/corrida");
+      S.setFantasia(true);
+      const d = S.getData();
+      S.setFantasia(false);
+      for (const xs of [d.fit!.corridas!, d.fit!.corda!.log, corridasOf({ fit: { corridas: [{ date: "2026-02-01" }, { date: "2026-01-01" }] } } as never)])
+        assert.deepEqual(xs.map((x) => x.date), xs.map((x) => x.date).sort());
+    }],
+    ["o botão + lança treino, corrida, corda e peso", () => {
+      const v = ler("components/Voz.tsx"), tr = ler("components/Treino.tsx");
+      assert.ok(v.includes("<LancarTreino") && v.includes('t: "Treino"') && v.includes('t: "Dinheiro"'));
+      for (const x of ["<TreinoSheet", "<CorridaForm", "<AnotarCorda", "<PesoSheet"]) assert.ok(tr.slice(tr.indexOf("function LancarTreino"), tr.indexOf("function TreinoSheet")).includes(x), x);
+    }],
+    ["lançar gasto, parcela, voz e crédito do pai têm Desfazer", () => {
+      for (const f of ["NewTx", "Pai", "Voz"]) assert.ok(!/[^a-zA-Z]update\(/.test(ler(`components/${f}.tsx`)), f);
+    }],
+    ["quem só tem treino também vê o botão +", () => {
+      const p = ler("app/page.tsx");
+      assert.ok(p.includes("const empty = !temDados(d)") && p.includes('!(empty && tab === "home") && <AcoesFab'));
+    }],
+    ["rodapé das janelas vai até a borda e a legenda da meta não cai no eixo", () => {
+      for (const f of fs.readdirSync("components")) assert.ok(!ler(`components/${f}`).includes("sticky bottom-0 bg-bg"), f);
+      assert.ok(/\.rodape \{[^}]*bottom: calc\(-1 \* var\(--pe\)\)/.test(ler("app/globals.css")));
+      assert.ok(ler("components/charts.tsx").includes('"insideBottomLeft" : "insideTopLeft"'));
+    }],
+    ["texto do tema claro tem contraste de 4,5 para 1", () => {
+      const css = ler("app/globals.css"), raiz = css.slice(css.indexOf(":root {"), css.indexOf("}", css.indexOf(":root {")));
+      const cor = (n: string) => new RegExp(`--${n}: (#[0-9a-f]{6})`).exec(raiz)![1];
+      const lum = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+      for (const t of ["ink", "ink2", "ink3", "ok", "alert", "link"]) for (const f of ["card", ...(t.startsWith("ink") ? ["bg", "fill"] : [])]) {
+        const [a, b] = [lum(cor(t)), lum(cor(f))].sort((x, y) => y - x);
+        assert.ok((a + 0.05) / (b + 0.05) >= 4.5, `${t} sobre ${f}: ${((a + 0.05) / (b + 0.05)).toFixed(2)}`);
+      }
+    }],
+    ["eixo dos gráficos tem números redondos e a rosca soma 100", () => {
+      assert.deepEqual(F.escala(71.3, 78.9).ticks, [70, 72, 74, 76, 78, 80]);
+      assert.deepEqual(F.escala(0, 9700).ticks, [0, 2500, 5000, 7500, 10000]);
+      assert.deepEqual(F.escala(5, 5).ticks.length >= 2, true);
+      assert.deepEqual(F.porcentos([1, 1, 1]), [34, 33, 33]);
+      assert.deepEqual(F.porcentos([0, 0]), [0, 0]);
+    }],
+    ["a seta dos menus não é apagada pela regra dos campos", () => {
+      const css = ler("app/globals.css");
+      assert.ok(css.indexOf("select { -webkit-appearance") > css.indexOf("  background: var(--fill);\n  color: var(--ink);".replace(/\n/g, css.includes("\r\n") ? "\r\n" : "\n")));
+    }],
+    ["a faixa do modo fantasia não cobre os títulos", () => {
+      for (const f of ["Treino", "Metas", "Investimentos"]) assert.ok(/sticky top-0[^\n]*--faixa/.test(ler(`components/${f}.tsx`)), f);
+    }],
+    ["nome de loja com de, da e do fica em minúscula", () => assert.equal(prettyName("PADARIA DO ZE DA SILVA"), "Padaria do Ze da Silva")],
+  ];
+  const falhas = casos.flatMap(([nome, fn]) => { try { fn(); return []; } catch (e) { return [`${nome}: ${(e as Error).message.split("\n").slice(0, 12).join(" ")}`]; } });
+  assert.deepEqual(falhas, [], "\n" + falhas.join("\n"));
+}
+console.log("curadoria completa ok");

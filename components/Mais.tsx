@@ -16,7 +16,7 @@ import { aiConfig, apagarChave, chaveMascarada, MODELO_PADRAO, saveAiConfig } fr
 import { parseStatementText } from "@/lib/text-parser";
 import type { Bill, Config } from "@/lib/types";
 import { exportCsv, restoreFile, saveBackup } from "@/lib/backup";
-import { brl, localDay } from "@/lib/format";
+import { brl, localDay, lerNumero as parseBR } from "@/lib/format";
 import { CHAVE_ABERTURA } from "./Abertura";
 import { CoresSheet } from "./Cores";
 import { Button, Card, FilePick, Money, Section, Segmented, Sheet, Title, toast } from "./ui";
@@ -213,7 +213,7 @@ export default function Mais({ goReview, goCdb, onBloquear }: { goReview: () => 
         </div>
       </Card>
       <p className="text-[13px] text-ink3 text-center mt-8 mb-2 px-6">
-        Seus dados ficam só neste aparelho. Pela internet: CDI (Banco Central), cotação de cripto, imagens de satélite dos mapas e, só se você usar, o Gemini (assistente e prints do Strava).
+        Seus dados ficam só neste aparelho. Pela internet: CDI (Banco Central), cotação de cripto, imagens de satélite dos mapas, logos das lojas (só o endereço do site da marca) e, só se você usar, o Gemini (assistente e prints do Strava).
       </p>
       </>}
 
@@ -332,7 +332,6 @@ interface Field { key: string; label: string; kind: Kind; value: string | number
 interface Form { title: string; fields: Field[]; onSave: (v: Record<string, string | number | boolean>) => void; onDelete?: () => void }
 
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-const parseBR = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
 const moneyText = (n: number) => n.toFixed(2).replace(".", ",");
 
 function Settings({ cfg, goCdb }: { cfg: Config; goCdb: () => void }) {
@@ -637,8 +636,8 @@ Se repetir, confira se é o PDF da fatura do C6 e se a senha está certa.`);
       <Card>
         <p className="text-ink2 mb-3">
           Importe a fatura só para classificar as compras. {d.config.prefs.countInvoices
-            ? "Ela desconta do seu dinheiro até o pagamento aparecer no extrato (opção ligada em Ajustes)."
-            : "Ela não desconta do seu dinheiro: o que sai da conta é o pagamento da fatura, que vem no extrato. Se quiser descontar a fatura em aberto, ligue em Ajustes, Personalizar."}
+            ? "Ela desconta do seu dinheiro até o pagamento aparecer no extrato (opção ligada em Configurações)."
+            : "Ela não desconta do seu dinheiro: o que sai da conta é o pagamento da fatura, que vem no extrato. Se quiser descontar a fatura em aberto, ligue em Mais, Personalizar."}
         </p>
         {d.config.invoices.length > 0 && (
           <div className="divide-y divide-line mb-3">

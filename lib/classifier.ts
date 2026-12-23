@@ -30,7 +30,7 @@ export function normalize(desc: string): string {
 export function prettyName(desc: string): string {
   const n = normalize(desc);
   if (!n) return desc;
-  return n.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+  return n.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()).replace(/ (Da|De|Do|Das|Dos|E)(?= )/g, (p) => p.toLowerCase());
 }
 
 // Regras genéricas (sem dado pessoal). As suas ficam em Data.rules.

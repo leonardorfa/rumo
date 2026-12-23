@@ -6,7 +6,7 @@ import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, Pie, PieChart,
   ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import { brl, brl0 } from "@/lib/format";
+import { brl, brl0, escala, porcentos } from "@/lib/format";
 import { HideCtx } from "./ui";
 
 const axis = { fill: "var(--ink3)", fontSize: 11 };
@@ -66,6 +66,7 @@ export function CategoryDonut({ data, onSelect }: { data: CatDatum[]; onSelect?:
   const hidden = useContext(HideCtx);
   const total = data.reduce((s, d) => s + d.value, 0);
   if (!total) return <p className="text-[13px] text-ink3">Sem gastos no mês.</p>;
+  const pct = porcentos(data.map((d) => d.value));
   return (
     <div className="grid grid-cols-[136px_1fr] max-[359px]:grid-cols-1 gap-3 items-center">
       <div className="h-36 relative">
@@ -89,7 +90,7 @@ export function CategoryDonut({ data, onSelect }: { data: CatDatum[]; onSelect?:
           <li key={d.key} className="flex items-center gap-2 text-[13px]">
             <i className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: SERIES[i % SERIES.length] }} />
             <span className="flex-1 min-w-0 leading-snug text-ink2">{d.name}</span>
-            <span className="text-ink font-semibold">{Math.round((d.value / total) * 100)}%</span>
+            <span className="text-ink font-semibold">{pct[i] || "<1"}%</span>
           </li>
         ))}
       </ul>
@@ -194,14 +195,15 @@ export function Spark({ data, color = "var(--s1)", id }: { data: number[]; color
 /** Saldo projetado mês a mês até o prazo, com a meta como linha de chegada. */
 export function ProjectionChart({ data, goal, name = "Saldo projetado" }: { data: { label: string; value: number }[]; goal: number; name?: string }) {
   const hidden = useContext(HideCtx);
-  const max = Math.max(goal, ...data.map((d) => d.value)) * 1.08;
+  const vals = data.map((d) => d.value);
+  const e = escala(Math.min(0, ...vals), Math.max(goal, ...vals) * 1.04);
   return (
     <div className="h-52 -ml-2">
       <ResponsiveContainer>
         <LineChart data={data} margin={{ top: 16, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 5" />
           <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} />
-          <YAxis domain={[0, max]} tick={hidden ? false : axis} tickLine={false} axisLine={false} width={hidden ? 4 : 44} tickFormatter={short} />
+          <YAxis domain={[e.ini, e.fim]} ticks={e.ticks} tick={hidden ? false : axis} tickLine={false} axisLine={false} width={hidden ? 4 : 44} tickFormatter={short} />
           {!hidden && <Tooltip {...tip} formatter={(v: number) => [brl(v), name]} />}
           <ReferenceLine y={goal} stroke="var(--meta)" strokeWidth={2} strokeDasharray="6 4"
             label={{ value: hidden ? "Meta" : `Meta ${brl0(goal)}`, position: "insideTopLeft", fill: "var(--ink2)", fontSize: 11 }} />
@@ -268,19 +270,19 @@ export function TrendChart({ data, goal, name, fmt, goalLabel, dom, eixo, pontos
   const f = fmt ?? ((v: number) => String(v));
   const vals = data.flatMap((d) => [d.value, d.extra]).filter((v): v is number => typeof v === "number");
   const lo = Math.min(...vals, goal ?? Infinity), hi = Math.max(...vals, goal ?? -Infinity);
-  const pad = (hi - lo || 1) * 0.12;
+  const e = escala(dom?.[0] === 0 ? 0 : lo, hi, eixo && [5, 10, 15, 30, 60, 120, 300]);
   return (
     <div className="h-48 -ml-2">
       <ResponsiveContainer>
         <LineChart data={data} margin={{ top: 12, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 5" />
           <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={28} />
-          <YAxis domain={dom ?? [Math.floor(lo - pad), Math.ceil(hi + pad)]} tick={hidden ? false : axis} tickLine={false} axisLine={false}
-            width={hidden ? 4 : 46} tickFormatter={eixo ?? ((v: number) => (Math.abs(v) >= 1000 ? short(v) : String(v)))} />
+          <YAxis domain={[e.ini, e.fim]} ticks={e.ticks} tick={hidden ? false : axis} tickLine={false} axisLine={false}
+            width={hidden ? 4 : 46} tickFormatter={eixo ?? ((v: number) => (Math.abs(v) >= 1000 ? short(v) : v.toLocaleString("pt-BR")))} />
           {!hidden && <Tooltip {...tip} formatter={(v: number, k) => [f(v), k === "extra" ? "Plano" : name]} />}
           {goal !== undefined && (
             <ReferenceLine y={goal} stroke="var(--meta)" strokeWidth={2} strokeDasharray="6 4"
-              label={{ value: hidden ? "Meta" : `${goalLabel ?? "Meta"} ${f(goal)}`, position: "insideTopLeft", fill: "var(--ink2)", fontSize: 11 }} />
+              label={{ value: hidden ? "Meta" : `${goalLabel ?? "Meta"} ${f(goal)}`, position: goal - e.ini < (e.fim - e.ini) * 0.2 ? "insideBottomLeft" : "insideTopLeft", fill: "var(--ink2)", fontSize: 11 }} />
           )}
           <Line dataKey="extra" stroke="var(--ink3)" strokeWidth={1.5} strokeDasharray="4 3" dot={false} connectNulls isAnimationActive={animOn()} animationDuration={900} />
           <Line dataKey="value" stroke="var(--meu)" strokeWidth={2.5} connectNulls isAnimationActive={animOn()} animationDuration={900}
@@ -336,7 +338,7 @@ export function Bars3D({ data, name, fmt, color, explica }: { data: { label: str
   const [cresceu, setCresceu] = useState(!anim);
   useEffect(() => { const t = setTimeout(() => setCresceu(true), 80); return () => clearTimeout(t); }, []);
   if (!data.length) return null;
-  const max = Math.max(1, ...data.map((d) => d.value));
+  const max = escala(0, Math.max(1, ...data.map((d) => d.value))).fim;
   const H = 140, D = 16, W = Math.max(14, Math.min(34, Math.floor(250 / data.length)));
   const f = (v: number) => (fmt ? fmt(v) : v.toLocaleString("pt-BR"));
   const escolhida = sel !== null ? data[sel] : null;
@@ -344,13 +346,13 @@ export function Bars3D({ data, name, fmt, color, explica }: { data: { label: str
     <div>
     <div className="text-[13px] text-ink2 mb-1">{explica ?? `${name}. A altura de cada barra é o valor; toque numa barra para ver o nome e o número.`}</div>
     <div className="relative">
-    {/* régua: o topo é o maior valor, a linha do meio é a metade */}
+    {/* régua: o topo é um número redondo, a linha do meio é a metade */}
     <div className="absolute left-0 right-0 pointer-events-none text-[10px] text-ink3" style={{ top: 16, height: H }} aria-hidden>
       <div className="absolute left-0 right-0 border-t border-dashed border-line"><span className="bg-card pr-1">{hidden ? "" : f(max)}</span></div>
       <div className="absolute left-0 right-0 border-t border-dashed border-line" style={{ top: "50%" }}><span className="bg-card pr-1">{hidden ? "" : f(max / 2)}</span></div>
     </div>
     <div className="w-full overflow-hidden" style={{ perspective: 1000 }} role="img" aria-label={`Gráfico 3D de ${name}`}>
-      <div className="flex items-end justify-around gap-1 pt-4 pb-1" style={{ transform: "rotateX(-16deg) rotateY(-22deg) scale(.94)", transformStyle: "preserve-3d" }}>
+      <div className={`flex items-end justify-around gap-1 pt-4 pb-1 ${data.length < 6 ? "pl-9" : ""}`} style={{ transform: "rotateX(-16deg) rotateY(-22deg) scale(.94)", transformStyle: "preserve-3d" }}>
         {data.map((d, i) => {
           const h = cresceu ? Math.max(4, Math.round((d.value / max) * H)) : 2;
           const cor = d.color ?? color ?? SERIES[i % SERIES.length];

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { localDay } from "@/lib/format";
+import { localDay, lerNumero } from "@/lib/format";
 import { apagarCoisa, coisasOf, equivalente, fmtPeso, salvarCoisa, sementeDoDia } from "@/lib/pesos";
 import { act, Button, Card, Progress, Sheet } from "./ui";
 import { useData } from "@/lib/store";
@@ -71,7 +71,7 @@ function ComparacoesSheet({ onClose }: { onClose: () => void }) {
   const [plural, setPlural] = useState("");
   const [emoji, setEmoji] = useState("🏋️");
   const [peso, setPeso] = useState("");
-  const kg = parseFloat(peso.replace(/\./g, "").replace(",", "."));
+  const kg = lerNumero(peso);
   const ok = nome.trim() && kg > 0;
   return (
     <Sheet open onClose={onClose} title="Minhas comparações">

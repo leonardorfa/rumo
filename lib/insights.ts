@@ -3,7 +3,7 @@ import { typeOf } from "./categories";
 import { normalize, prettyName } from "./classifier";
 import { daysInMonth, localDay, shiftMonth } from "./format";
 import { byCategory, isMyVariableSpend, ofMonth, variableSpend } from "./stats";
-import { billActive, billDay, billPaid, cardDebt, cdbNet, invoiceOpen, parcela, fatherBalance, monthKey, myMoney } from "./store";
+import { billActive, receivableLeft, billDay, billPaid, cardDebt, cdbNet, invoiceOpen, parcela, fatherBalance, moneyParts, monthKey, myMoney } from "./store";
 import type { Bill, Data, Tx } from "./types";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -49,8 +49,12 @@ export function safeToSpend(d: Data, teto: number, now = new Date()) {
 
 // ---------- categorias com comparação ----------
 
-export function categoryTable(txs: Tx[], month: string) {
-  const prev = new Map(byCategory(ofMonth(txs, shiftMonth(month, -1))).map((c) => [c.key, c.value]));
+/** O mês anterior; com o mês ainda andando, só até o mesmo dia (senão tudo parece ter caído). */
+export const mesAnterior = (txs: Tx[], month: string, hoje = new Date()) =>
+  ofMonth(txs, shiftMonth(month, -1)).filter((t) => month !== monthKey(hoje) || dayOf(t.date) <= hoje.getDate());
+
+export function categoryTable(txs: Tx[], month: string, hoje = new Date()) {
+  const prev = new Map(byCategory(mesAnterior(txs, month, hoje)).map((c) => [c.key, c.value]));
   return byCategory(ofMonth(txs, month)).map((c) => ({ ...c, prev: prev.get(c.key) ?? 0 }));
 }
 
@@ -159,12 +163,16 @@ export function forecast30(d: Data, teto: number, now = new Date()) {
 /**
  * "Meu dinheiro" no fim de cada mês, refeito de trás para frente a partir de
  * hoje: tira da conta o que entrou/saiu depois. O CDB é aproximado (não
- * desconta o rendimento do período).
+ * desconta o rendimento do período) e a cripto entra pelo preço de hoje, para todos os meses
+ * contarem as mesmas coisas que o total de agora.
  */
 export function netWorthHistory(d: Data, meses = 6, now = new Date()) {
   const atual = monthKey(now);
   const primeiro = d.txs.reduce((m, t) => (!m || t.date < m ? t.date : m), "").slice(0, 7) || atual;
   const out: { month: string; value: number }[] = [];
+  const { cripto } = moneyParts(d, now);
+  const deviam = (fim: string) => (d.config.prefs?.countReceivables === false ? 0 : (d.receivables ?? []).filter((r) => r.date <= fim)
+    .reduce((s, r) => s + Math.max(0, receivableLeft({ ...r, payments: r.payments.filter((p) => p.date <= fim) })), 0));
   for (let i = meses - 1; i >= 1; i--) {
     const m = shiftMonth(atual, -i);
     if (m < primeiro) continue;
@@ -174,7 +182,7 @@ export function netWorthHistory(d: Data, meses = 6, now = new Date()) {
     const cdb = cdbNet(d, now).liquido + depois.filter((t) => typeOf(t.category) === "savings").reduce((s, t) => s + t.amount, 0);
     const entradas = d.father.filter((e) => e.date <= fim);
     const pai = entradas.length ? entradas[entradas.length - 1].balanceAfter : d.config.fatherCreditStart;
-    out.push({ month: m, value: Math.round(conta - pai + cdb) });
+    out.push({ month: m, value: Math.round(conta - pai + cdb + cripto + deviam(fim)) });
   }
   out.push({ month: atual, value: Math.round(myMoney(d)) });
   return out;

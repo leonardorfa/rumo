@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { createPortal } from "react-dom";
 import { brl, brlSigned, monthName, shiftMonth } from "@/lib/format";
 import { animOn, useAnim } from "@/lib/anim";
-import { getData, setData, update } from "@/lib/store";
+import { desfazerPara, getData, update } from "@/lib/store";
 import type { Data } from "@/lib/types";
 
 // ---------- esconder valores (olho, estilo Nubank) ----------
@@ -89,14 +89,14 @@ export function Segmented<T extends string>({ value, options, onChange }: {
   value: T; options: { value: T; label: string }[]; onChange: (v: T) => void;
 }) {
   return (
-    <div className="flex gap-1.5 text-[13px] font-medium overflow-x-auto sem-barra" role="tablist">
+    <div className="flex gap-1 min-[360px]:gap-1.5 text-[12px] min-[360px]:text-[13px] font-medium overflow-x-auto sem-barra" role="tablist">
       {options.map((o) => (
         <button
           key={o.value}
           role="tab"
           aria-selected={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`seg flex-auto px-2.5 whitespace-nowrap h-9 rounded-full transition-colors ${o.value === value ? "seg-on font-semibold" : ""}`}
+          className={`seg grow shrink-0 px-1.5 min-[360px]:px-2.5 whitespace-nowrap h-9 rounded-full transition-colors ${o.value === value ? "seg-on font-semibold" : ""}`}
         >
           {o.label}
         </button>
@@ -264,7 +264,7 @@ export function Expandir({ titulo, children, aberto = false, className = "" }: {
     <div className={className}>
       <button onClick={() => setOn(!on)} aria-expanded={on} className="w-full flex items-center justify-between text-link font-semibold py-1 text-left">
         <span>{titulo}</span>
-        <span aria-hidden className="inline-grid shrink-0 transition-transform duration-300" style={{ transform: on ? "rotate(180deg)" : "none" }}><Icone n="baixo" tam={18} /></span>
+        <span aria-hidden className="inline-grid shrink-0 transition-transform duration-300" style={{ transform: on ? "rotate(180deg)" : "none" }}><Icone n="abrir" tam={18} /></span>
       </button>
       <Collapse open={on}>{children}</Collapse>
     </div>
@@ -278,9 +278,9 @@ export const toast = (text: string, undo?: () => void) => pushToast({ text, undo
 
 /** Muda os dados e oferece "Desfazer" por 5 segundos (volta tudo como estava). */
 export function act(text: string | (() => string), fn: (d: Data) => Data) {
-  const antes = getData();
+  const desfaz = desfazerPara(getData());
   update(fn);
-  toast(typeof text === "string" ? text : text(), () => setData(antes));
+  toast(typeof text === "string" ? text : text(), desfaz);
 }
 export function Toaster() {
   const [msg, setMsg] = useState<ToastMsg | null>(null);

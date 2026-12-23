@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { shareFile } from "@/lib/backup";
-import { localDay } from "@/lib/format";
+import { localDay, lerNumero as parse } from "@/lib/format";
 import {
   addAgua, aplicarObjetivo, fitOf, OBJETIVOS, ALVOS_PADRAO, alvosOf, aguaMarcos, aguaOf, aguaSemana, AGUA_PADRAO, buildAguaIcs, feitoNaSemana, fmtAgua, GRUPOS, pesoLevantado, setAgua, setAlvos,
 } from "@/lib/life";
@@ -11,7 +11,6 @@ import { Equivalencia, LinhaEquivalencia, MinhasComparacoes } from "./Equivalenc
 import { Button, Card, Expandir, Progress, Section, Sheet, toast } from "./ui";
 import { fmtPeso } from "@/lib/pesos";
 
-const parse = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
 
 /** Água do dia: barra, pontos "1 L até 12:00" e a semana. */
 export function AguaCard() {
@@ -166,7 +165,7 @@ function AlvosConfig({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Na aba Hoje: quanto você levantou na semana e desde o começo, com o desenho do equivalente. */
+/** Na aba Hoje: quanto você levantou na semana (o total fica em Progresso), com o desenho do equivalente. */
 export function PesoResumo() {
   const d = useData();
   const p = pesoLevantado(d);
@@ -174,10 +173,7 @@ export function PesoResumo() {
   return (
     <>
       <Section>Peso levantado</Section>
-      <div className="flex flex-col gap-3">
-        <Equivalencia titulo="Esta semana" kg={p.semana} />
-        <Equivalencia titulo="Total, desde o começo" kg={p.total} vez={3} />
-      </div>
+      {p.semana > 0 ? <Equivalencia titulo="Esta semana" kg={p.semana} /> : <Equivalencia titulo="Total, desde o começo" kg={p.total} vez={3} />}
     </>
   );
 }

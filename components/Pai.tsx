@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { isFathers } from "@/lib/categories";
-import { monthName } from "@/lib/format";
+import { monthName, lerNumero } from "@/lib/format";
 import { fatherFlow, ofMonth } from "@/lib/stats";
-import { fatherBalance, fatherDelete, fatherPending, fatherMove, fatherSet, monthKey, syncFather, update, useData } from "@/lib/store";
+import { fatherBalance, fatherDelete, fatherPending, fatherMove, fatherSet, monthKey, syncFather, useData } from "@/lib/store";
 import type { Tx } from "@/lib/types";
 import { FatherChart } from "./charts";
 import { Brilho } from "./Destaques";
 import { TxList, TxSheet } from "./Tx";
-import { Button, Card, Money, MonthSwitcher, Section, Segmented, Sheet, Title, toast } from "./ui";
+import { act, Button, Card, Money, MonthSwitcher, Section, Segmented, Sheet, Title } from "./ui";
 
 type Mode = "in" | "out" | "set" | null;
 const MODE_TEXT = {
@@ -43,7 +43,7 @@ export default function Pai({ month, setMonth }: { month: string; setMonth: (m: 
           <div className="text-[13px] text-ink2 mb-2">
             {pend.length} lançamento{pend.length === 1 ? "" : "s"} do pai ainda fora do crédito (<Money v={pend.reduce((s, t) => s + t.amount, 0)} signed />). Enquanto isso o “meu dinheiro” não reflete o que ele te deve.
           </div>
-          <Button tone="primary" className="w-full" onClick={() => { update((dd) => syncFather(dd, pend)); toast("Lançado no crédito do pai"); }}>Lançar no crédito do pai</Button>
+          <Button tone="primary" className="w-full" onClick={() => { act("Lançado no crédito do pai", (dd) => syncFather(dd, pend)); }}>Lançar no crédito do pai</Button>
         </Card>
       )}
       <Card>
@@ -82,8 +82,7 @@ export default function Pai({ month, setMonth }: { month: string; setMonth: (m: 
         {!!flow.repasse && <Row label="Repasses (entra e sai)" v={flow.repasse} signed />}
         {soltas.length > 0 ? (
           <Button className="w-full mt-3" onClick={() => {
-            update((dd) => syncFather(dd, soltas));
-            toast(`${soltas.length} lançamento(s) no crédito do pai`);
+            act(`${soltas.length} lançamento${soltas.length === 1 ? "" : "s"} no crédito do pai`, (dd) => syncFather(dd, soltas));
           }}>
             Lançar no crédito do pai
           </Button>
@@ -107,7 +106,7 @@ export default function Pai({ month, setMonth }: { month: string; setMonth: (m: 
         <div className="divide-y divide-line">
           {history.slice(0, 30).map((e) => (
             <button key={e.id} className="w-full flex items-center gap-3 py-2.5 text-left"
-              onClick={() => confirm(`Apagar “${e.description}”?`) && update((dd) => fatherDelete(dd, e.id))}>
+              onClick={() => act("Apagado do crédito do pai", (dd) => fatherDelete(dd, e.id))}>
               <span className="flex-1 min-w-0">
                 <span className="line-clamp-2 leading-snug break-words">{e.description}</span>
                 <span className="block text-[13px] text-ink3">{new Date(e.date + "T12:00:00").toLocaleDateString("pt-BR")} · saldo <Money v={e.balanceAfter} /></span>
@@ -138,13 +137,13 @@ function MoveSheet({ mode, current, onClose }: { mode: Exclude<Mode, null>; curr
   const [desc, setDesc] = useState("");
   // "Definir" sem sinal de menos: você diz quem deve a quem e o valor
   const [lado, setLado] = useState<"devo" | "deve">(current < 0 ? "deve" : "devo");
-  const n = parseFloat(value.replace(/\./g, "").replace(",", "."));
+  const n = lerNumero(value);
 
   function save() {
     if (!Number.isFinite(n)) return;
-    if (mode === "set") update((d) => fatherSet(d, lado === "deve" ? -Math.abs(n) : Math.abs(n), desc || "Ajuste de saldo"));
-    else update((d) => fatherMove(d, mode === "in" ? Math.abs(n) : -Math.abs(n), desc || MODE_TEXT[mode].title));
-    toast("Crédito do pai atualizado");
+    act("Crédito do pai atualizado", (d) => mode === "set"
+      ? fatherSet(d, lado === "deve" ? -Math.abs(n) : Math.abs(n), desc || "Ajuste de saldo")
+      : fatherMove(d, mode === "in" ? Math.abs(n) : -Math.abs(n), desc || MODE_TEXT[mode].title));
     onClose();
   }
 

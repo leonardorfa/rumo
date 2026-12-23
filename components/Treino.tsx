@@ -2,20 +2,20 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { shareFile } from "@/lib/backup";
-import { localDay } from "@/lib/format";
+import { localDay, lerNumero as parse } from "@/lib/format";
 import {
   rascunhoChave, novaSerie, seriesFaltando, parecidosCom, renomearExercicio, nomeOcupado, trocarNoTreino, recuperarNomes, validas, alvosOf, feitoNaSemana, mesmoEx, juntarVarios, seriesDoExercicio, agrupar, buildIcs, deleteRoutine, GRUPOS, grupoDaRotina, grupoDe, setExGroup, planForDay, setDayExtra, deleteWeight, deleteWorkout, exerciseHistory, fitOf, goalStatus, knownExercises, lastSets, logWeight,
   recordesDe, recordsOf, melhorSerie, sessoesDe, ehUnilateral, setUnilateral, fmtSerie, saveRoutine, saveWorkout, setTrainingDay, setTrainingTime, SUGESTOES, weekStats, weeklyVolume, weightTrend, WEEKDAYS,
 } from "@/lib/life";
 import { getData, parseBackup, update, useData } from "@/lib/store";
 import type { Cardio, Routine, Workout } from "@/lib/types";
-import { Bars3D, BarsChart, MiniTrend, TrendChart } from "./charts";
+import { BarsChart, MiniTrend, TrendChart } from "./charts";
 import CalendarioTreino from "./CalendarioTreino";
-import CorridaAba from "./Corrida";
-import CordaAba from "./Corda";
+import CorridaAba, { CorridaForm } from "./Corrida";
+import CordaAba, { AnotarCorda } from "./Corda";
 import { corridasOf, gerarPlano, planoDe, proximaSessao } from "@/lib/corrida";
 import { Ring } from "./Destaques";
-import { Icone } from "./Icones";
+import { Icone, type NomeIcone } from "./Icones";
 import { constancia } from "@/lib/metas";
 import { MetasSemana, PesoLevantado, PesoResumo } from "./Habitos";
 import { LinhaEquivalencia } from "./Equivalencia";
@@ -23,7 +23,6 @@ import { fmtPeso } from "@/lib/pesos";
 import { act, Button, Card, Expandir, FilePick, Progress, Section, Segmented, Sheet, Title, toast } from "./ui";
 
 type Aba = "hoje" | "corrida" | "corda" | "progresso" | "plano";
-const parse = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
 const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 const num = (v: number, max = 1) => v.toLocaleString("pt-BR", { maximumFractionDigits: max });
 const ORDEM = [1, 2, 3, 4, 5, 6, 0]; // segunda a domingo
@@ -37,7 +36,7 @@ export default function Treino() {
   return (
     <div>
       <Title>Treino</Title>
-      <div className="sticky top-0 z-20 -mx-4 px-4 pt-1 pb-2 bg-bg" style={{ paddingTop: "max(4px, env(safe-area-inset-top))" }}>
+      <div className="sticky top-0 z-20 -mx-4 px-4 pt-1 pb-2 bg-bg" style={{ paddingTop: "calc(max(4px, env(safe-area-inset-top)) + var(--faixa, 0px))" }}>
         <Segmented value={aba} onChange={troca} options={[{ value: "hoje", label: "Hoje" }, { value: "corrida", label: "Corrida" }, { value: "corda", label: "Corda" }, { value: "progresso", label: "Progresso" }, { value: "plano", label: "Plano" }]} />
       </div>
       {aba === "hoje" && <Hoje onCorrida={() => troca("corrida")} />}
@@ -73,10 +72,7 @@ function Hoje({ onCorrida }: { onCorrida: () => void }) {
   const comecar = (r?: Routine) => setTreino({ routineId: r?.id, exercicios: r && r.id === rotina?.id ? plano?.exercises : r?.exercises });
   return (
     <>
-      <PainelDoTreino />
-      <Incentivo />
-      <CorridaDeHoje onAbrir={onCorrida} />
-      <Card className="mt-3">
+      <Card className="mt-1">
         <div className="text-[13px] text-ink3">{WEEKDAYS[wd]}, {dataBR(hoje).slice(0, 5)}</div>
         {feitoHoje ? (
           <>
@@ -119,6 +115,9 @@ function Hoje({ onCorrida }: { onCorrida: () => void }) {
           </div>
         )}
       </Card>
+
+      <CorridaDeHoje onAbrir={onCorrida} />
+      <PainelDoTreino />
 
       <Section action={<span className="text-link text-[15px] font-semibold">Calendário ›</span>}>Esta semana</Section>
       <Card onClick={() => setCalendario(true)}>
@@ -231,6 +230,47 @@ function CorridaDeHoje({ onAbrir }: { onAbrir: () => void }) {
 
 type Bloco = { ex: string; sets: { kg: string; reps: string; kgD?: string; repsD?: string; aq?: boolean }[] };
 
+/** O que o botão + oferece em "Treino": o de hoje, os outros, livre, corrida, corda e peso, sem abrir a aba. */
+export function LancarTreino({ onClose }: { onClose: () => void }) {
+  const d = useData();
+  const f = fitOf(d);
+  const hoje = localDay();
+  const plano = planForDay(d, new Date(hoje + "T12:00:00").getDay());
+  const feito = [...f.workouts].reverse().find((w) => w.date === hoje);
+  const [abre, setAbre] = useState<{ tipo: "treino"; w?: Workout; routineId?: string; exercicios?: string[] } | { tipo: "corrida" | "corda" | "peso" } | null>(null);
+  if (abre?.tipo === "treino") return <TreinoSheet w={abre.w} routineId={abre.routineId} exercicios={abre.exercicios} onClose={onClose} />;
+  if (abre?.tipo === "corrida") return <CorridaForm onClose={onClose} />;
+  if (abre?.tipo === "corda") return <Sheet open onClose={onClose} title="Pular corda"><AnotarCorda onSalvo={onClose} /></Sheet>;
+  if (abre?.tipo === "peso") return <PesoSheet onClose={onClose} />;
+  const rotina = plano?.routine;
+  const linha = (key: string, icone: NomeIcone, cor: string, titulo: string, texto: string, onClick: () => void) => (
+    <button key={key} onClick={onClick} className="w-full flex items-center gap-3 py-3 text-left border-t border-line first:border-t-0">
+      <span className="ic-quadro w-10 h-10 shrink-0" style={{ ["--cor" as string]: cor }}><Icone n={icone} /></span>
+      <span className="flex-1 min-w-0"><span className="block font-semibold leading-snug">{titulo}</span>{texto && <span className="block text-[12px] text-ink3 line-clamp-1">{texto}</span>}</span>
+      <span className="text-ink3 shrink-0"><Icone n="seta" tam={16} /></span>
+    </button>
+  );
+  return (
+    <Sheet open onClose={onClose} title="Lançar treino">
+      {(feito || rotina) && (
+        <div className="card px-4 mb-3">
+          {feito && linha("feito", "certo", "var(--ok)", "Treino de hoje, já salvo", [...new Set(feito.sets.map((s) => s.ex))].join(", ") || "Ver ou editar", () => setAbre({ tipo: "treino", w: feito }))}
+          {!feito && rotina && linha("hoje", "halter", "var(--s4)", `Hoje: ${plano!.name}`, plano!.exercises.join(", "), () => setAbre({ tipo: "treino", routineId: rotina.id, exercicios: plano!.exercises }))}
+        </div>
+      )}
+      <div className="card px-4 mb-3">
+        {f.routines.filter((r) => feito || r.id !== rotina?.id).map((r) => linha(r.id, "halter", "var(--s1)", r.name, r.exercises.join(", "), () => setAbre({ tipo: "treino", routineId: r.id, exercicios: r.exercises })))}
+        {linha("livre", "mais_", "var(--s2)", "Treino livre", "Você escolhe os exercícios na hora", () => setAbre({ tipo: "treino" }))}
+      </div>
+      <div className="card px-4">
+        {linha("corrida", "corrida", "var(--s3)", "Corrida", "Distância, tempo e percurso", () => setAbre({ tipo: "corrida" }))}
+        {linha("corda", "repetir", "var(--s2)", "Pular corda", "Minutos e pulos", () => setAbre({ tipo: "corda" }))}
+        {linha("peso", "balanca", "var(--s6)", "Peso", "Registrar o peso de hoje", () => setAbre({ tipo: "peso" }))}
+      </div>
+    </Sheet>
+  );
+}
+
 function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routineId?: string; exercicios?: string[]; onClose: () => void }) {
   const d = useData();
   const f = fitOf(d);
@@ -276,20 +316,31 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
   }, [blocos]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (i: number, j: number, p: Partial<Bloco["sets"][number]>) =>
     setBlocos(blocos.map((b, x) => (x !== i ? b : { ...b, sets: b.sets.map((s, y) => (y === j ? { ...s, ...p } : s)) })));
+  // série que já tem lado direito anotado aparece sempre (e é salva), mesmo com o E | D desligado depois
+  const doisLados = (b: Bloco) => ehUnilateral(d, b.ex) || b.sets.some((s) => !!s.repsD);
+  const trocaLados = (i: number) => {
+    const b = blocos[i], liga = !doisLados(b);
+    if (!liga && b.sets.some((s) => s.repsD) && !window.confirm("Tirar o lado direito das séries deste exercício?")) return;
+    if (!liga) setBlocos(blocos.map((x, y) => (y === i ? { ...x, sets: x.sets.map(({ kgD: _k, repsD: _r, ...s }) => s) } : x)));
+    update((dd) => setUnilateral(dd, b.ex, liga));
+  };
   const temReps = (s: Bloco["sets"][number]) => parse(s.reps) > 0 || parse(s.repsD ?? "") > 0 || (!!s.aq && parse(s.kg || "0") > 0);
   const total = blocos.reduce((a, b) => a + validas(b.sets).filter(temReps).length, 0);
   const aquec = blocos.reduce((a, b) => a + b.sets.filter((s) => s.aq && temReps(s)).length, 0);
   const temCardio = Number.isFinite(parse(cMin)) && parse(cMin) > 0;
   const kgTreino = blocos.reduce((a, b) => a + b.sets.reduce((s, x) => { const v = parse(x.kg || "0") * Math.round(parse(x.reps)), v2 = parse(x.kgD || "0") * Math.round(parse(x.repsD ?? "")); return s + (v > 0 ? v : 0) + (v2 > 0 ? v2 : 0); }, 0), 0);
-  // treino novo não guarda rascunho: antes de fechar com séries anotadas, confirma
+  // treino livre não guarda rascunho e treino editado só muda ao salvar: antes de fechar com algo a perder, confirma
+  const estado = JSON.stringify([blocos, rotId, data, nota, cTipo, cMin]);
+  const [inicial] = useState(estado);
   const fechar = () => {
+    if (w && estado !== inicial && !window.confirm("Fechar sem salvar? O que você mudou neste treino será perdido.")) return;
     if (!w && !chaveRascunho && total + aquec > 0 && !window.confirm("Fechar sem salvar? As séries anotadas neste treino serão perdidas.")) return;
     onClose();
   };
 
   function salvar() {
     const sets = blocos.flatMap((b) => {
-      const uni = ehUnilateral(d, b.ex);
+      const uni = doisLados(b);
       return b.sets.map((s) => {
         const rd = Math.round(parse(s.repsD ?? "")), kd = parse(s.kgD || "0");
         const dir = uni && rd > 0 && Number.isFinite(kd) ? { kg: kd, reps: rd } : undefined;
@@ -334,14 +385,14 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
       )}
       {blocos.map((b, i) => {
         const ult = lastSets(d, b.ex, data);
-        const uni = ehUnilateral(d, b.ex);
+        const uni = doisLados(b);
         return (
           <div key={i} className="card p-3 mb-3">
             <div className="flex justify-between items-start gap-2">
               <button className="font-semibold text-left min-w-0 min-h-[40px]" onClick={() => setRenomear(b.ex)} aria-label={`Editar o nome de ${b.ex}`}>{b.ex} <span className="text-ink3 text-[13px]" aria-hidden>✎</span></button>
               <span className="flex items-center gap-1 shrink-0">
                 <button className={`toque rounded-full px-2.5 h-8 text-[12px] font-semibold ${uni ? "bg-[var(--meu)] text-white" : "bg-fill text-ink3"}`} aria-pressed={uni}
-                  aria-label="Anotar esquerdo e direito separados" onClick={() => update((dd) => setUnilateral(dd, b.ex, !uni))}>E | D</button>
+                  aria-label="Anotar esquerdo e direito separados" onClick={() => trocaLados(i)}>E | D</button>
                 <button className="toque text-ink3 text-[13px] px-1" onClick={() => setBlocos(blocos.filter((_, x) => x !== i))}>tirar</button>
               </span>
             </div>
@@ -412,7 +463,7 @@ function TreinoSheet({ w, routineId, exercicios, onClose }: { w?: Workout; routi
           <LinhaEquivalencia dia={data} kg={kgTreino} className="text-[14px]" />
         </div>
       )}
-      <div className="sticky bottom-0 bg-bg pt-2 pb-1 flex gap-2">
+      <div className="rodape pt-2 flex gap-2">
         {w && <Button tone="danger" className="flex-1" onClick={() => { act("Treino apagado", (dd) => deleteWorkout(dd, w.id)); onClose(); }}>Apagar</Button>}
         <Button tone="primary" className="flex-[2]" disabled={!total && !temCardio && !blocos.length} onClick={salvar}>Salvar {total ? `· ${contaSeries(total)}` : temCardio ? "· cardio" : ""}{aquec ? ` + ${aquec} aq.` : ""}</Button>
       </div>
@@ -428,7 +479,8 @@ const paraCampo = (s: { kg: number; reps: number; aq?: boolean; dir?: { kg: numb
 /** Séries já preenchidas com o que você fez da última vez (ou 3 vazias). */
 function preencher(d: ReturnType<typeof useData>, ex: string): Bloco["sets"] {
   const u = lastSets(d, ex);
-  return u ? u.sets.map(paraCampo) : [1, 2, 3].map(() => ({ kg: "", reps: "" }));
+  const uni = ehUnilateral(d, ex);
+  return u ? u.sets.map(({ dir, ...s }) => paraCampo({ ...s, ...(uni && dir ? { dir } : {}) })) : [1, 2, 3].map(() => ({ kg: "", reps: "" }));
 }
 
 function EscolherExercicio({ onPick, onClose, grupo }: { onPick: (ex: string) => void; onClose: () => void; grupo?: string }) {
@@ -590,8 +642,8 @@ function Progresso() {
       <Card>
         <div className="text-[13px] text-ink2 mb-1">Treinos por semana (últimas 8)</div>
         <BarsChart name="Treinos" data={vol.map((v) => ({ label: v.label, value: v.treinos }))} color="var(--s3)" />
-        <div className="text-[13px] text-ink2 mt-3 mb-1">Volume total por semana (kg)</div>
-        <Bars3D name="Volume (kg)" fmt={(v) => v.toLocaleString("pt-BR")} explica="Cada barra é uma semana (dia/mês da segunda-feira) e a altura é o peso total levantado nela: carga × repetições de todas as séries." data={vol.map((v) => ({ label: v.label, nome: `Semana de ${v.label}`, value: v.volume }))} />
+        <div className="text-[13px] text-ink2 mt-3 mb-1">Peso levantado por semana (kg): carga × repetições de todas as séries</div>
+        <BarsChart name="Volume (kg)" color="var(--s4)" data={vol.map((v) => ({ label: v.label, value: v.volume }))} />
       </Card>
     </>
   );
@@ -662,51 +714,24 @@ function PainelDoTreino() {
   const seriesAlvo = Object.values(al.series).reduce((a, b) => a + b, 0);
   const cons = constancia(d, 4);
   const caixas = [
-    { t: "Séries na semana", v: String(seriesFeitas), de: `de ${seriesAlvo}`, a: seriesFeitas, b: seriesAlvo, cor: "var(--s1)" },
-    ...(cons === null ? [] : [{ t: "Constância (4 semanas)", v: `${cons}%`, de: "dos treinos previstos", a: cons, b: 100, cor: "var(--s2)" }]),
+    { t: "Séries", v: String(seriesFeitas), de: `de ${seriesAlvo}`, a: seriesFeitas, b: seriesAlvo, cor: "var(--s1)" },
+    ...(cons === null ? [] : [{ t: "Constância", v: `${cons}%`, de: "em 4 sem.", a: cons, b: 100, cor: "var(--s2)" }]),
   ];
   return (
-    <>
-      <div className="card p-4 mt-1 grid justify-items-center">
-        <Ring value={ws.feitos} max={Math.max(1, ws.previstos)} size={168} stroke={13} cor="var(--s4)">
-          <span className="text-[38px] font-extrabold num leading-none">{ws.previstos ? `${ws.feitos}/${ws.previstos}` : ws.feitos}</span>
-          <span className="text-[12px] text-ink3 mt-1">treino{(ws.previstos || ws.feitos) === 1 ? "" : "s"}<br />na semana</span>
-        </Ring>
-        {!ws.previstos && <p className="text-[12px] text-ink3 mt-2">Escolha seus dias na aba Plano para ter uma meta.</p>}
-      </div>
-      <div className="grid grid-cols-2 gap-2 mt-2">
+    <div className="card p-4 mt-3 flex items-center gap-4">
+      <Ring value={ws.feitos} max={Math.max(1, ws.previstos)} size={104} stroke={10} cor="var(--s4)">
+        <span className="text-[24px] font-extrabold num leading-none">{ws.previstos ? `${ws.feitos}/${ws.previstos}` : ws.feitos}</span>
+        <span className="text-[11px] text-ink3 mt-0.5">na semana</span>
+      </Ring>
+      <div className="flex-1 min-w-0 grid gap-3">
         {caixas.map((x) => (
-          <div key={x.t} className="card p-3 text-center min-w-0">
-            <div className="text-[11px] text-ink3">{x.t}</div>
-            <div className="text-[17px] font-bold num leading-tight mt-0.5">{x.v}</div>
-            <div className="text-[11px] text-ink3 mb-1.5">{x.de}</div>
-            <Progress value={x.a} max={Math.max(1, x.b)} color={x.cor} />
+          <div key={x.t}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-[13px]"><span className="text-ink2 shrink-0">{x.t}</span><span className="num shrink-0"><b>{x.v}</b> <span className="text-ink3">{x.de}</span></span></div>
+            <div className="mt-1"><Progress value={x.a} max={Math.max(1, x.b)} color={x.cor} /></div>
           </div>
         ))}
+        {!ws.previstos && <p className="text-[12px] text-ink3">Escolha seus dias na aba Plano para ter uma meta.</p>}
       </div>
-    </>
-  );
-}
-
-/** Uma frase sobre a sua semana, só com o que foi registrado. */
-function Incentivo() {
-  const d = useData();
-  const ws = weekStats(d);
-  const pct = constancia(d, 4);
-  if (!fitOf(d).workouts.length) return null;
-  const faltam = ws.previstos - ws.feitos;
-  const [titulo, texto] = ws.previstos && faltam <= 0
-    ? ["Semana completa", "Todos os treinos previstos foram feitos."]
-    : ws.seguidas > 0
-      ? [`${ws.seguidas} semana${ws.seguidas === 1 ? "" : "s"} seguida${ws.seguidas === 1 ? "" : "s"}`, `Faltam ${faltam} treino${faltam === 1 ? "" : "s"} para manter a sequência.`]
-      : ["Cada treino conta", ws.previstos ? `Faltam ${faltam} nesta semana.` : `${ws.feitos} nesta semana.`];
-  return (
-    <div className="card p-3.5 mt-3 flex items-center gap-3">
-      <span className="ic-quadro w-10 h-10" style={{ ["--cor" as string]: "var(--meta)" }}><Icone n={ws.seguidas > 0 ? "chama" : "trofeu"} /></span>
-      <span className="flex-1 min-w-0">
-        <span className="block text-[14px] font-semibold">{titulo}</span>
-        <span className="block text-[12px] text-ink3">{texto}{pct !== null ? ` Últimas 4 semanas: ${pct}%.` : ""}</span>
-      </span>
     </div>
   );
 }
@@ -1068,7 +1093,7 @@ function RotinaForm({ r, paraDia, onClose }: { r: Routine | null; paraDia?: numb
         {!exs.length && <div className="py-3 text-ink3">Nenhum exercício ainda.</div>}
       </div>
       <Button className="w-full mb-4" onClick={() => setAdd(true)}>+ Exercício</Button>
-      <div className="sticky bottom-0 bg-bg pt-2 pb-1 flex gap-2">
+      <div className="rodape pt-2 flex gap-2">
         {r?.id && <Button tone="danger" className="flex-1" onClick={() => { act("Rotina apagada", (dd) => deleteRoutine(dd, r.id)); onClose(); }}>Apagar</Button>}
         <Button tone="primary" className="flex-[2]" disabled={!nome.trim()} onClick={() => {
           const cm = Math.round(parse(cMin)), tm = Math.round(parse(min));

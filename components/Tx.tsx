@@ -6,12 +6,11 @@ import { definirSite, limparSite, siteDaLoja } from "@/lib/lojas";
 import { useState } from "react";
 import { catName, pickerGroups, type CustomCat } from "@/lib/categories";
 import { normalize, prettyName } from "@/lib/classifier";
-import { brl, dayLabel, localDay } from "@/lib/format";
+import { brl, dayLabel, localDay, lerNumero as parse } from "@/lib/format";
 import { confirmTx, deleteTx, editManual, recategorize, setNote, splitTx, update, useData } from "@/lib/store";
 import type { Tx } from "@/lib/types";
 import { Button, Expandir, Money, Sheet, act } from "./ui";
 
-const parse = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
 
 export function TxRow({ t, onOpen }: { t: Tx; onOpen: (t: Tx) => void }) {
   const customs = useData().config.customCats;
@@ -243,7 +242,7 @@ function SplitSheet({ t, customs, onClose }: { t: Tx; customs: CustomCat[]; onCl
   return (
     <Sheet open onClose={onClose} title="Dividir transação">
       <p className="text-ink2 mb-3">
-        {prettyName(t.description)}: <Money v={total} />. Divida entre categorias — por exemplo, uma parte sua e outra do pai
+        {prettyName(t.description)}: <Money v={total} />. Divida entre categorias. Por exemplo: uma parte sua e outra do pai
         (essa já sai do crédito dele).
       </p>
       <div className="card px-4 mb-3">

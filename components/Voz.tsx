@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { catName, typeOf } from "@/lib/categories";
 import { brl, dayLabel, shiftMonth } from "@/lib/format";
-import { addManual, addParcelamento, addReceivable, fatherBalance, getData, monthKey, openReceivableOf, payPerson, receivableLeft, update, useData } from "@/lib/store";
+import { addManual, addParcelamento, addReceivable, fatherBalance, getData, monthKey, openReceivableOf, payPerson, receivableLeft, useData } from "@/lib/store";
 import { falarDisponivel, learnFromFala, ouvir, parseFala, type Fala } from "@/lib/voice";
 import Assistente from "./Assistente";
-import { Icone } from "./Icones";
+import { Icone, type NomeIcone } from "./Icones";
+import { LancarTreino } from "./Treino";
 import { CategoryGrid } from "./Tx";
 import { act, Button, Sheet, toast } from "./ui";
 
@@ -16,48 +17,38 @@ const Mic = (
   </svg>
 );
 
-/**
- * Um botão só no canto: tocou, abrem dois flutuantes — lançar na mão (+) e
- * lançar falando (microfone). Fica em todas as abas.
- */
+/** Um botão só no canto, em todas as abas: lançar dinheiro, lançar treino, falar e perguntar. */
 export function AcoesFab({ onNovo }: { onNovo: () => void }) {
   const [aberto, setAberto] = useState(false);
-  const [voz, setVoz] = useState(false);
-  const [ia, setIa] = useState(false);
-  const base = "calc(86px + env(safe-area-inset-bottom))";
-  const item = (i: number) => `calc(${86 + 72 * i}px + env(safe-area-inset-bottom))`;
+  const [sheet, setSheet] = useState<"voz" | "ia" | "treino" | null>(null);
+  const acoes: { t: string; icone: NomeIcone; fundo: string; faz: () => void }[] = [
+    { t: "Perguntar", icone: "estrela", fundo: "#6d4fe0", faz: () => setSheet("ia") },
+    { t: "Falar", icone: "microfone", fundo: "#0a7ea4", faz: () => setSheet("voz") },
+    { t: "Treino", icone: "halter", fundo: "#0c8560", faz: () => setSheet("treino") },
+    { t: "Dinheiro", icone: "dinheiro", fundo: "#2f5fe0", faz: onNovo },
+  ];
   return (
     <>
-      {aberto && <div className="fixed inset-0 z-30 bg-black/40" onClick={() => setAberto(false)} />}
+      {aberto && <div className="fixed inset-0 z-30 bg-black/55" onClick={() => setAberto(false)} />}
       {aberto && (
-        <>
-          <button onClick={() => { setAberto(false); setIa(true); }}
-            className="fixed right-4 z-40 h-14 pl-4 pr-1.5 rounded-full bg-card text-ink shadow-lg flex items-center gap-3 font-semibold"
-            style={{ bottom: item(3) }}>
-            Perguntar
-            <span className="w-11 h-11 rounded-full bg-[var(--s2)] text-white grid place-items-center"><Icone n="estrela" /></span>
-          </button>
-          <button onClick={() => { setAberto(false); setVoz(true); }}
-            className="fixed right-4 z-40 h-14 pl-4 pr-1.5 rounded-full bg-card text-ink shadow-lg flex items-center gap-3 font-semibold"
-            style={{ bottom: item(2) }}>
-            Falar
-            <span className="w-11 h-11 rounded-full bg-meu text-white grid place-items-center">{Mic}</span>
-          </button>
-          <button onClick={() => { setAberto(false); onNovo(); }}
-            className="fixed right-4 z-40 h-14 pl-4 pr-1.5 rounded-full bg-card text-ink shadow-lg flex items-center gap-3 font-semibold"
-            style={{ bottom: item(1) }}>
-            Lançar
-            <span className="w-11 h-11 rounded-full bg-brand text-onbrand grid place-items-center text-2xl leading-none">+</span>
-          </button>
-        </>
+        <div className="fixed right-4 z-40 flex flex-col items-end gap-3" style={{ bottom: "calc(156px + env(safe-area-inset-bottom))" }}>
+          {acoes.map((a, i) => (
+            <button key={a.t} onClick={() => { setAberto(false); a.faz(); }}
+              className="fab-item h-14 pl-4 pr-1.5 rounded-full bg-card text-ink shadow-lg flex items-center gap-3 font-semibold" style={{ animationDelay: `${(acoes.length - 1 - i) * 35}ms` }}>
+              {a.t}
+              <span className="w-11 h-11 rounded-full text-white grid place-items-center" style={{ background: a.fundo }}><Icone n={a.icone} /></span>
+            </button>
+          ))}
+        </div>
       )}
-      <button onClick={() => setAberto(!aberto)} aria-label={aberto ? "Fechar" : "Novo lançamento"} aria-expanded={aberto}
-        className="fixed right-4 z-40 w-14 h-14 rounded-full bg-brand text-onbrand text-3xl leading-none shadow-lg grid place-items-center transition-transform"
-        style={{ bottom: base, transform: aberto ? "rotate(45deg)" : undefined }}>
-        +
+      <button onClick={() => setAberto(!aberto)} aria-label={aberto ? "Fechar" : "Lançar"} aria-expanded={aberto}
+        className="fixed right-4 z-40 w-14 h-14 rounded-full bg-brand text-onbrand shadow-lg grid place-items-center"
+        style={{ bottom: "calc(86px + env(safe-area-inset-bottom))" }}>
+        <span className="grid transition-transform duration-200" style={{ transform: aberto ? "rotate(45deg)" : undefined }}><Icone n="mais_" tam={28} espessura={2.2} /></span>
       </button>
-      {voz && <VozSheet onClose={() => setVoz(false)} />}
-      {ia && <Assistente onClose={() => setIa(false)} />}
+      {sheet === "voz" && <VozSheet onClose={() => setSheet(null)} />}
+      {sheet === "ia" && <Assistente onClose={() => setSheet(null)} />}
+      {sheet === "treino" && <LancarTreino onClose={() => setSheet(null)} />}
     </>
   );
 }
@@ -121,19 +112,16 @@ export function VozSheet({ onClose }: { onClose: () => void }) {
     const ensinar = categoria !== f.category;
     if (f.parcelas) {
       const from = monthKey();
-      update((dd) => addParcelamento(dd, { name: f.description, parcela: f.parcelas!.parcela, from, until: shiftMonth(from, f.parcelas!.n - 1), match: "" }));
-      toast(`${f.description}: ${f.parcelas.n}x de ${brl(f.parcelas.parcela)}`);
+      act(`${f.description}: ${f.parcelas.n}x de ${brl(f.parcelas.parcela)}`, (dd) => addParcelamento(dd, { name: f.description, parcela: f.parcelas!.parcela, from, until: shiftMonth(from, f.parcelas!.n - 1), match: "" }));
     } else {
-      update((dd) => {
+      act(() => {
+        if (typeOf(categoria) !== "fathers") return `${f.amount < 0 ? "Gasto" : "Entrada"} de ${brl(Math.abs(f.amount))} ${f.amount < 0 ? "lançado" : "lançada"}${ensinar ? " (aprendido)" : ""}`;
+        const b = fatherBalance(getData());
+        return b >= 0 ? `Lançado. Crédito do pai: ${brl(b)}` : `Lançado. Seu pai te deve ${brl(-b)}`;
+      }, (dd) => {
         const novo = addManual(dd, { date: f.date, description: f.description, amount: f.amount, category: categoria });
         return ensinar ? { ...novo, rules: learnFromFala(novo.rules, f.description, f.amount, categoria) } : novo;
       });
-      if (typeOf(categoria) === "fathers") {
-        const b = fatherBalance(getData());
-        toast(b >= 0 ? `Lançado. Crédito do pai: ${brl(b)}` : `Lançado. Seu pai te deve ${brl(-b)}`);
-      } else {
-        toast(`${f.amount < 0 ? "Gasto" : "Entrada"} de ${brl(Math.abs(f.amount))} lançado${ensinar ? " (aprendido)" : ""}`);
-      }
     }
     onClose();
   }
@@ -169,7 +157,7 @@ export function VozSheet({ onClose }: { onClose: () => void }) {
               {f.receber.tipo === "pagou" && <>Entra na sua conta e abate do que ele devia ({brl(deveHoje)}).</>}
             </div>
           </div>
-          <div className="sticky bottom-0 bg-bg pt-2 pb-1">
+          <div className="rodape pt-2">
             <Button tone="primary" className="w-full" onClick={lancar}>
               {f.receber.tipo === "pagou" ? "Registrar pagamento" : "Anotar"}
             </Button>
@@ -193,14 +181,14 @@ export function VozSheet({ onClose }: { onClose: () => void }) {
           {!f.parcelas && (
             <>
               <div className={`text-[13px] px-1 mb-1.5 ${categoria ? "text-ink3" : "text-alert font-medium"}`}>
-                {categoria ? "Categoria (toque para trocar — o app aprende)" : "Não reconheci a categoria: escolha uma (o app aprende)"}
+                {categoria ? "Categoria (toque para trocar, o app aprende)" : "Não reconheci a categoria: escolha uma (o app aprende)"}
               </div>
               <CategoryGrid customs={customs} current={categoria ?? undefined} onPick={setCat}
                 only={(g) => (entrada ? ["Entradas", "Do pai", "Guardar"] : ["Gastos", "Contas fixas", "Do pai", "Guardar"]).includes(g)} />
             </>
           )}
 
-          <div className="sticky bottom-0 bg-bg pt-2 pb-1">
+          <div className="rodape pt-2">
             <Button tone="primary" className="w-full" disabled={!f.parcelas && !categoria} onClick={lancar}>
               {f.parcelas ? "Criar parcelamento" : "Lançar"}
             </Button>

@@ -40,7 +40,7 @@ export default function Extrato({ month, setMonth, filter, setFilter }: {
   if (busca) {
     const n = normalize(busca);
     // "40,90" ou "40" também acha pelo valor
-    const valor = /^[\d.,]+$/.test(busca) ? busca.replace(/\./g, "") : null;
+    const valor = /^[\d.,]+$/.test(busca) ? busca.replace(/\.(?=\d{3})/g, "").replace(".", ",") : null;
     txs = txs.filter((t) =>
       (n && (normalize(t.description).includes(n) || normalize(t.note ?? "").includes(n))) ||
       (valor !== null && Math.abs(t.amount).toFixed(2).replace(".", ",").includes(valor)));
@@ -104,8 +104,8 @@ export default function Extrato({ month, setMonth, filter, setFilter }: {
           <div className="flex items-baseline justify-between gap-2 flex-wrap">
             <Money v={resumo.saidas} count className="text-[28px] leading-tight font-extrabold" />
             {resumo.variacao !== null && !hidden && (
-              <span className={`text-[13px] font-semibold ${resumo.variacao > 0 ? "text-alert" : "text-ok"}`}>
-                {resumo.variacao > 0 ? "▲" : "▼"} {Math.abs(resumo.variacao)}% vs {periodo === "mes" ? "mês anterior" : periodo === "tres" ? "3 meses antes" : "ano anterior"}
+              <span className={`text-[13px] font-semibold ${resumo.variacao > 0 ? "text-alert" : resumo.variacao < 0 ? "text-ok" : "text-ink3"}`}>
+                {resumo.variacao > 0 ? "▲ " : resumo.variacao < 0 ? "▼ " : ""}{Math.abs(resumo.variacao)}% vs {periodo === "mes" ? "mês anterior" : periodo === "tres" ? "3 meses antes" : "ano anterior"}
               </span>
             )}
           </div>

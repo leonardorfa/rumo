@@ -3,12 +3,11 @@
 import { useMemo, useState } from "react";
 import { aplicarCdb, apagarAplicacao, cdbProjecao, cdbRende, cdbSerie, conferirAplicacao, proximaFaixa, resgatarAplicacao, salvarAplicacao } from "@/lib/cdb";
 import { cdiStatus, refreshCdi } from "@/lib/cdi";
-import { brl, brl0, localDay, monthName, shiftMonth } from "@/lib/format";
+import { brl, brl0, localDay, monthName, shiftMonth, lerNumero as parse } from "@/lib/format";
 import { cdbItens, cdbNet, cdbPerDay, cdbPrincipalNow, lastCdi, usaTranches, useData, type TrancheInfo } from "@/lib/store";
 import { Bars3D, TrendChart } from "./charts";
-import { act, Button, Card, Money, Section, Segmented, Sheet, Tilt, toast } from "./ui";
+import { act, Button, Card, Expandir, Money, Section, Segmented, Sheet, Tilt, toast } from "./ui";
 
-const parse = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
 const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 const num = (v: number, max = 2) => v.toLocaleString("pt-BR", { maximumFractionDigits: max });
 const campo = (v: number) => String(v).replace(".", ",");
@@ -109,8 +108,8 @@ export default function Cdb() {
         ))}
       </div>
 
-      <Section>Confira com o C6</Section>
-      <Card>
+      <Expandir className="card px-4 py-2.5 mt-3" titulo="Confira com o C6">
+      <div className="pt-2 text-[15px] font-normal">
         <div className="text-[13px] text-ink2 mb-2">Os mesmos números da tela “Detalhes” do C6, somando todas as aplicações:</div>
         <div className="divide-y divide-line">
           <Linha t="Valor líq. para resgate" v={n.liquido} forte />
@@ -119,8 +118,10 @@ export default function Cdb() {
           <Linha t="IOF sobre rendimento" v={0} />
           <Linha t="IR sobre rendimento" v={-n.ir} sinal />
         </div>
+        {itens.some((i) => i.dias < 30) && <p className="text-[12px] text-alert mt-2">Tem aplicação com menos de 30 dias: se resgatar antes disso, o banco cobra IOF sobre o rendimento. O app não desconta esse valor.</p>}
         <p className="text-[12px] text-ink3 mt-2">O app conta o CDI até ontem. Se o C6 mostrar outro valor, use “Conferir com o C6”: ele recomeça do valor do C6 e guarda a diferença.</p>
-      </Card>
+      </div>
+      </Expandir>
 
       {itens.length > 1 && (
         <>
@@ -131,12 +132,12 @@ export default function Cdb() {
         </>
       )}
 
-      <Section>Quanto rende</Section>
-      <Card>
-        <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 text-[12px] text-ink3 pb-1 border-b border-line"><span /><span className="text-right">Bruto</span><span className="text-right">Líquido</span></div>
+      <Expandir className="card px-4 py-2.5 mt-3" titulo="Quanto rende">
+      <div className="pt-2 text-[15px] font-normal">
+        <div className="grid grid-cols-3 gap-x-2 text-[12px] text-ink3 pb-1 border-b border-line"><span /><span className="text-right">Bruto</span><span className="text-right">Líquido</span></div>
         <div className="divide-y divide-line">
           {rende.map((r) => (
-            <div key={r.rotulo} className="grid grid-cols-[1fr_auto_auto] gap-x-4 py-2.5">
+            <div key={r.rotulo} className="grid grid-cols-3 gap-x-2 py-2.5">
               <span className="text-ink2">{r.rotulo}</span>
               <Money v={r.bruto} className="text-right" />
               <Money v={r.liquido} className="text-right font-semibold" />
@@ -144,19 +145,20 @@ export default function Cdb() {
           ))}
         </div>
         <p className="text-[12px] text-ink3 mt-2">Com a taxa de hoje ({num(lastCdi(d), 4)}% ao dia útil), cada aplicação com a sua % do CDI. Hoje rende <Money v={cdbPerDay(d)} /> por dia útil.</p>
-      </Card>
+      </div>
+      </Expandir>
 
       {serie.length > 1 && (
         <>
-          <Section>Últimos dias</Section>
-          <Card>
-            <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 text-[12px] text-ink3 pb-1 border-b border-line"><span>Dia</span><span className="text-right">Valor bruto</span><span className="text-right">Subiu</span></div>
+          <Expandir className="card px-4 py-2.5 mt-3" titulo="Últimos dias">
+          <div className="pt-2 text-[15px] font-normal">
+            <div className="grid grid-cols-3 gap-x-2 text-[12px] text-ink3 pb-1 border-b border-line"><span>Dia</span><span className="text-right">Valor bruto</span><span className="text-right">Subiu</span></div>
             <div className="divide-y divide-line">
               {serie.slice(-9).map((p, i, arr) => {
                 const ant = i ? arr[i - 1].bruto : serie[Math.max(0, serie.length - 10)].bruto;
                 const sub = p.bruto - ant;
                 return (
-                  <div key={p.date} className="grid grid-cols-[1fr_auto_auto] gap-x-4 py-2 text-[14px]">
+                  <div key={p.date} className="grid grid-cols-3 gap-x-2 py-2 text-[14px]">
                     <span className="text-ink2">{dataBR(p.date).slice(0, 5)}{p.date === hoje ? " · hoje" : ""}</span>
                     <Money v={p.bruto} className="text-right" />
                     <span className={`text-right num ${sub > 0 ? "text-ok" : "text-ink3"}`}>{sub > 0 ? "+" : ""}{brl(sub)}</span>
@@ -165,14 +167,15 @@ export default function Cdb() {
               })}
             </div>
             <p className="text-[12px] text-ink3 mt-2">O CDB só rende em dia útil, e o CDI de um dia entra no dia seguinte: sábado, domingo e feriado ficam sem subir.</p>
-          </Card>
+          </div>
+          </Expandir>
         </>
       )}
 
       <Section>Crescimento</Section>
       <Segmented value={meses} onChange={setMeses} options={[{ value: "6", label: "6 meses" }, { value: "12", label: "1 ano" }, { value: "24", label: "2 anos" }, { value: "60", label: "5 anos" }]} />
       <Card className="mt-3">
-        {grafico.length > 1 && <TrendChart name="CDB bruto" fmt={brl0} data={grafico} />}
+        {grafico.length > 1 && <TrendChart name="CDB bruto" fmt={brl0} pontos={false} data={grafico} />}
         <label className="block mt-2">
           <span className="block text-[13px] text-ink3 px-1 mb-1">E se eu aplicar por mês (R$)</span>
           <input inputMode="decimal" className="num" value={aporte} placeholder="0" onChange={(e) => setAporte(e.target.value)} />
@@ -186,9 +189,9 @@ export default function Cdb() {
         <p className="text-[12px] text-ink3 mt-2">Em {meses} meses, mantendo a taxa de hoje e o IR da faixa em que cada aplicação estará. É estimativa: o CDI muda.</p>
       </Card>
 
-      <Section>Próximos meses</Section>
-      <Card>
-        <div className="grid grid-cols-[auto_1fr_1fr_auto] gap-x-2 text-[12px] text-ink3 pb-1 border-b border-line">
+      <Expandir className="card px-4 py-2.5 mt-3" titulo="Próximos meses">
+      <div className="pt-2 text-[15px] font-normal">
+        <div className="grid grid-cols-[3.4rem_1fr_1fr_4.6rem] gap-x-2 text-[12px] text-ink3 pb-1 border-b border-line">
           <span>Em</span><span className="text-right">Bruto</span><span className="text-right">Líquido</span><span className="text-right">No período</span>
         </div>
         <div className="divide-y divide-line">
@@ -197,7 +200,7 @@ export default function Cdb() {
             const antes = proj[p.m - passo];
             const k = shiftMonth(hoje.slice(0, 7), p.m);
             return (
-              <div key={p.m} className="grid grid-cols-[auto_1fr_1fr_auto] gap-x-2 py-2 text-[clamp(11px,3.5vw,13px)]">
+              <div key={p.m} className="grid grid-cols-[3.4rem_1fr_1fr_4.6rem] gap-x-2 py-2 text-[clamp(11px,3.5vw,13px)]">
                 <span className="text-ink2">{monthName(k).slice(0, 3)}/{k.slice(2, 4)}</span>
                 <Money v={p.bruto} className="text-right" />
                 <Money v={p.liquido} className="text-right font-semibold" />
@@ -207,10 +210,11 @@ export default function Cdb() {
           })}
         </div>
         <p className="text-[12px] text-ink3 mt-2">Cada linha é quanto vai valer daqui a tantos meses (perto deste dia do mês){Number(meses) > 24 ? " (de 6 em 6 meses)" : ""}, com a taxa de hoje{a > 0 ? " e o aporte mensal" : ""}. "No período" é só o rendimento, sem contar o que você aplicou.</p>
-      </Card>
+      </div>
+      </Expandir>
 
-      <Section>Imposto de renda</Section>
-      <Card>
+      <Expandir className="card px-4 py-2.5 mt-3" titulo="Imposto de renda">
+      <div className="pt-2 text-[15px] font-normal">
         {faixa ? (
           faixa.ultima ? <div className="text-[14px] text-ok">Todas as aplicações já estão na menor faixa (15%) ou são isentas.</div> : (
             <div className="text-[14px]">
@@ -219,7 +223,8 @@ export default function Cdb() {
           )
         ) : <div className="text-ink2">Cadastre a data de cada aplicação para ver as faixas.</div>}
         <div className="text-[12px] text-ink3 mt-2">Cada aplicação conta o prazo desde a sua data: até 180 dias 22,5% · até 360 20% · até 720 17,5% · depois 15%. LCI e LCA são isentas.</div>
-      </Card>
+      </div>
+      </Expandir>
 
       <Section>Taxas</Section>
       <div className="card px-4">
@@ -309,7 +314,7 @@ function AplicacaoSheet({ info, onClose, onResgatar }: { info: TrancheInfo | nul
           <input type="checkbox" checked={saiu} onChange={(e) => setSaiu(e.target.checked)} className="!w-6 !h-6 shrink-0 accent-[var(--meu)]" />
         </label>
       )}
-      <div className="sticky bottom-0 bg-bg pt-2 pb-1 flex flex-col gap-2">
+      <div className="rodape pt-2 flex flex-col gap-2">
         <Button tone="primary" className="w-full" disabled={!ok} onClick={() => {
           if (t) {
             const mudouValor = Number.isFinite(ag) && Math.abs(ag - info!.value) >= 0.005;

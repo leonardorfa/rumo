@@ -5,7 +5,7 @@ import { catName, typeOf } from "@/lib/categories";
 import { brl, brl0, daysInMonth, localDay, monthName, shiftMonth } from "@/lib/format";
 import { computeScenarios } from "@/lib/projections";
 import { byCategory, cumulative, envelopes, fluxoDoMes, isMyVariableSpend, ofMonth, variableSpend } from "@/lib/stats";
-import { billPaid, categoryTable, netWorthHistory, priceChanges, recurringSuggestions, safeToSpend } from "@/lib/insights";
+import { billPaid, categoryTable, netWorthHistory, priceChanges, recurringSuggestions, safeToSpend, mesAnterior } from "@/lib/insights";
 import { saveBackup, temDados } from "@/lib/backup";
 import { billActive, cdbNet, changesSinceBackup, fatherPending, moneyParts, cdbPerDay, dismissPrice, dismissRecurring, monthKey, parcela, projectionInput, toggleBillPaid, update, useData } from "@/lib/store";
 import { fitOf, weekStats } from "@/lib/life";
@@ -49,7 +49,7 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
   const monthTxs = useMemo(() => ofMonth(d.txs, month), [d.txs, month]);
   const spent = variableSpend(monthTxs);
   const prev = shiftMonth(month, -1);
-  const prevSpent = useMemo(() => variableSpend(ofMonth(d.txs, prev)), [d.txs, prev]);
+  const prevSpent = useMemo(() => variableSpend(mesAnterior(d.txs, month)), [d.txs, month]);
   const isNow = month === monthKey();
   const daysLeft = isNow ? daysInMonth(month) - new Date().getDate() + 1 : 0;
   const review = useMemo(() => d.txs.filter((t) => t.review).length, [d.txs]);
@@ -101,13 +101,13 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
           <Money v={meu} count className="text-[34px] leading-tight font-extrabold" />
           {variacao !== null && !hidden && (
             <span className={`text-[13px] font-semibold ${variacao >= 0 ? "text-[#4ade9f]" : "text-[#ff8b9b]"}`}>
-              {variacao >= 0 ? "▲ +" : "▼ "}{Math.abs(variacao).toLocaleString("pt-BR")}% no mês
+              {variacao > 0 ? "▲ +" : variacao < 0 ? "▼ " : ""}{Math.abs(variacao).toLocaleString("pt-BR")}% no mês
             </span>
           )}
         </div>
         <SplitBar d={d} />
         {parts.paiGuardado > 0 && (
-          <button onClick={goPai} className="mt-1.5 w-full flex items-center gap-2 min-h-[36px] text-left text-[13px] font-medium" style={{ color: "var(--barra-pai)" }}>
+          <button onClick={goPai} className="mt-1.5 w-full flex items-center gap-2 min-h-[36px] text-left text-[13px] font-medium" style={{ color: "color-mix(in srgb, var(--barra-pai) 55%, #fff)" }}>
             <Icone n="atencao" tam={17} />
             <span className="flex-1">Você deve ao seu pai: <Money v={parts.paiGuardado} /></span>
             <Icone n="seta" tam={15} />
@@ -138,7 +138,7 @@ export default function Home({ month, setMonth, hidden, setHidden, goExtrato, go
           </div>
         </div>
         <div className="flex items-center justify-between gap-2 mt-2 text-[12px] text-ink3">
-          <span className="truncate">{nomeLimite}{spentDiff !== null && !hidden ? ` · ${spentDiff > 0 ? "+" : ""}${spentDiff}% vs ${monthName(prev).toLowerCase()}` : ""}</span>
+          <span className="truncate">{nomeLimite}{spentDiff !== null && !hidden ? ` · ${spentDiff > 0 ? "+" : ""}${spentDiff}% vs ${monthName(prev).toLowerCase().slice(0, isNow ? 3 : 20)}${isNow ? ` até dia ${new Date().getDate()}` : ""}` : ""}</span>
           {isNow && <span className="shrink-0 flex items-center gap-1"><Icone n="relogio" tam={13} />{daysLeft} dia{daysLeft === 1 ? "" : "s"}</span>}
         </div>
       </Card>
@@ -388,7 +388,7 @@ function CatRows({ rows, customs, hidden, onOpen }: {
             <span className="flex-1 min-w-0">
               <span className="block leading-snug">{catName(c.key, customs)}</span>
               <span className={`block text-[12px] ${diff !== null && diff > 0 ? "text-alert" : "text-ink3"}`}>
-                {hidden ? "" : diff === null ? "novo este mês" : diff === 0 ? "igual ao mês passado" : `${diff > 0 ? "▲" : "▼"} ${Math.abs(diff)}% vs mês passado`}
+                {hidden ? "" : diff === null ? "novo este mês" : diff === 0 ? "igual ao mês anterior" : `${diff > 0 ? "▲" : "▼"} ${Math.abs(diff)}% vs mês anterior`}
               </span>
             </span>
             <Money v={c.value} className="shrink-0" />
@@ -479,7 +479,7 @@ function FixedBills({ d, month }: { d: Data; month: string }) {
           return (
             <button key={b.id} onClick={() => update((dd) => toggleBillPaid(dd, month, b.id))}
               className={`w-full flex items-center gap-3 py-3 text-left ${i ? "border-t border-line" : ""}`}>
-              <span className={`w-6 h-6 shrink-0 rounded-full grid place-items-center text-[13px] ${paid ? "bg-ok text-[#031a14]" : "border-2 border-line text-transparent"}`} aria-hidden>✓</span>
+              <span className={`w-6 h-6 shrink-0 rounded-full grid place-items-center text-[13px] ${paid ? "bg-ok text-[#031a14]" : "border-2 border-ink3 text-transparent"}`} aria-hidden>✓</span>
               <span className="flex-1 min-w-0">
                 <span className="block leading-snug">{b.name}</span>
                 {(() => {
@@ -540,7 +540,7 @@ function ExplicaGastos({ d, month, cats, spent, prevSpent, hidden, onCat }: {
         ))}
       </div>
 
-      <div className="text-[13px] text-ink3 px-1 mb-1">Do dia a dia, por categoria{diff !== null && !hidden ? ` · ${diff > 0 ? "▲" : "▼"} ${Math.abs(diff)}% vs mês passado` : ""}</div>
+      <div className="text-[13px] text-ink3 px-1 mb-1">Do dia a dia, por categoria{diff !== null && !hidden ? ` · ${diff > 0 ? "▲ " : diff < 0 ? "▼ " : ""}${Math.abs(diff)}% vs mês anterior${month === monthKey() ? ", até o mesmo dia" : ""}` : ""}</div>
       <div className="card px-4 mb-3">
         {cats.length ? <CatRows rows={cats} customs={customs} hidden={hidden} onOpen={onCat} /> : <div className="py-3 text-ink2">Nada gasto neste mês.</div>}
       </div>

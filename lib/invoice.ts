@@ -44,9 +44,10 @@ export function parseInvoiceText(text: string, defaultYear?: number): ParsedInvo
       continue;
     }
 
-    const inst = line.match(/\b(\d{1,2})\s*\/\s*(\d{1,2})\b/);
     let desc = line.replace(date.raw, " ").replace(amount.raw, " ");
     desc = desc.replace(/\s{2,}/g, " ").replace(/^[\s\-–|]+|[\s\-–|]+$/g, "").trim();
+    // procura a parcela já sem a data: em "12/09 LOJA" o 12/09 é o dia, não a parcela 12 de 9
+    const inst = desc.match(/\b(\d{1,2})\s*\/\s*(\d{1,2})\b/);
     if (!desc) {
       skipped++;
       continue;

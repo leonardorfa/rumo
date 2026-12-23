@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { brl, brl0, localDay } from "@/lib/format";
+import { brl, brl0, localDay, lerNumero as parse } from "@/lib/format";
 import { alvosAtingidos, apagarCripto, buscarPrecos, comprarCripto, criptoOf, definirPreco, historicoDe, posicao, salvarCripto, totais, venderCripto } from "@/lib/cripto";
 import { getData } from "@/lib/store";
 import { cdbNet, update, useData } from "@/lib/store";
@@ -11,7 +11,6 @@ import Cdb from "./Cdb";
 import { Bars3D, CategoryDonut, TrendChart } from "./charts";
 import { act, Button, Card, Money, Section, Segmented, Sheet, Title, toast } from "./ui";
 
-const parse = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
 const ptNum = (n: number, max = 8) => n.toLocaleString("pt-BR", { maximumFractionDigits: max });
 const sinal = (v: number) => (v > 0 ? "+" : "");
 
@@ -71,7 +70,7 @@ export default function Investimentos() {
           <Card><CategoryDonut data={carteira} onSelect={(k) => troca(k === "cdb" ? "renda" : "cripto")} /></Card>
         </>
       )}
-      <div className="sticky top-0 z-20 -mx-4 px-4 pt-3 pb-2 bg-bg" style={{ paddingTop: "max(12px, env(safe-area-inset-top))" }}>
+      <div className="sticky top-0 z-20 -mx-4 px-4 pt-3 pb-2 bg-bg" style={{ paddingTop: "calc(max(12px, env(safe-area-inset-top)) + var(--faixa, 0px))" }}>
         <Segmented value={aba} onChange={troca} options={[{ value: "renda", label: "Renda fixa (CDB)" }, { value: "cripto", label: "Cripto" }]} />
       </div>
       {aba === "renda" ? <Cdb /> : <CriptoTab />}
@@ -170,7 +169,7 @@ function CriptoTab() {
 
       <Section>Investido e valor de cada uma</Section>
       <Card>
-                <Bars3D name="Investido e valor atual" explica="Para cada moeda, duas barras: quanto você pôs (azul) e quanto vale hoje (laranja). Laranja menor que azul é prejuízo." fmt={brl0} data={lista.flatMap((c) => {
+                <Bars3D name="Investido e valor atual" explica="Para cada moeda, duas barras: a primeira é quanto você pôs e a segunda é quanto vale hoje. A segunda menor que a primeira é prejuízo." fmt={brl0} data={lista.flatMap((c) => {
           const p = posicao(c);
           return [{ label: `${c.symbol} pôs`, value: Math.round(p.investido), color: "var(--s1)" }, { label: `${c.symbol} vale`, value: Math.round(p.valor), color: "var(--s2)" }];
         })} />

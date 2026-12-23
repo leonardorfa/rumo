@@ -66,7 +66,8 @@ export function parciais(c: Corrida): Parcial[] {
 
 // ---------- registro ----------
 
-export const corridasOf = (d: Data) => fitOf(d).corridas ?? [];
+const porData = <T extends { date: string }>(xs: T[]) => [...xs].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+export const corridasOf = (d: Data) => porData(fitOf(d).corridas ?? []);
 export const corridaValida = (c: { km: number; seg: number }) => c.km >= 0.1 && c.km <= 100 && c.seg >= 30 && c.seg <= 86400;
 export function saveCorrida(d: Data, c: Corrida): Data {
   if (!corridaValida(c)) return d;

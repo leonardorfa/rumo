@@ -3,12 +3,11 @@
 import { Icone } from "./Icones";
 
 import { useState } from "react";
-import { brl, localDay } from "@/lib/format";
+import { brl, localDay, lerNumero as parse } from "@/lib/format";
 import { addReceivable, deleteReceivable, payReceivable, receivableLeft, receivablesOpen, useData } from "@/lib/store";
 import type { Receivable } from "@/lib/types";
 import { act, Button, Card, Expandir, Money, Sheet } from "./ui";
 
-const parse = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
 const dataBR = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("pt-BR");
 
 /** Card do Início: quanto te devem. Toque abre a lista. */
@@ -128,6 +127,7 @@ function Recebi({ r, onClose }: { r: Receivable; onClose: () => void }) {
       }}>
         {Number.isFinite(n) && n < falta - 0.001 ? "Registrar pagamento parcial" : "Marcar como pago"}
       </Button>
+      <Button tone="danger" className="w-full mt-2" onClick={() => { act("Dívida apagada", (dd) => deleteReceivable(dd, r.id)); onClose(); }}>Apagar esta dívida</Button>
     </Sheet>
   );
 }

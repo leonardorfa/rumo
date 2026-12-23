@@ -3,7 +3,7 @@
 import { IconeCategoria } from "./Marca";
 
 import { useMemo, useState } from "react";
-import { brl0, dayLabel, daysInMonth, monthName, shiftMonth } from "@/lib/format";
+import { brl0, dayLabel, daysInMonth, monthName, shiftMonth, lerNumero, porcentos } from "@/lib/format";
 import { forecast30, netWorthHistory, runway, savingsRate } from "@/lib/insights";
 import { buildMonthlyProjection, computeScenarios, monthsToGoal, type ProjectionInput, type ScenarioResult } from "@/lib/projections";
 import { envelopes, ofMonth, variableSpend } from "@/lib/stats";
@@ -67,7 +67,7 @@ export default function Metas({ goCorrida }: { goCorrida: () => void }) {
     <div>
       <Title>Metas</Title>
 
-      <div className="sticky top-0 z-20 -mx-4 px-4 pt-1 pb-2 bg-bg" style={{ paddingTop: "max(4px, env(safe-area-inset-top))" }}>
+      <div className="sticky top-0 z-20 -mx-4 px-4 pt-1 pb-2 bg-bg" style={{ paddingTop: "calc(max(4px, env(safe-area-inset-top)) + var(--faixa, 0px))" }}>
         <Segmented value={aba} onChange={trocarAba}
           options={[{ value: "vida", label: "Metas" }, { value: "meta", label: "Atual" }, { value: "areas", label: "Áreas" }, { value: "previsao", label: "Previsão" }]} />
       </div>
@@ -328,7 +328,7 @@ function EnvRow({ e, month, teto, first }: { e: { id: string; label: string; spe
         value={draft}
         onChange={(ev) => {
           setDraft(ev.target.value);
-          const n = parseFloat(ev.target.value.replace(/\./g, "").replace(",", ".") || "0");
+          const n = lerNumero(ev.target.value || "0");
           if (Number.isFinite(n)) update((dd) => setEnvelopeAmount(dd, month, e.id, n, teto));
         }}
       />
@@ -350,10 +350,11 @@ function simular(d: Data, teto: number) {
   return { fim: proj.length ? proj[proj.length - 1].projectedBalance : Math.round(input.effectiveBalance) };
 }
 
-/** Quanto você gasta, em média, em cada categoria — no período que escolher. */
+/** Quanto você gasta, em média, em cada categoria, no período que escolher. */
 function MediaPorCategoria({ d, periodo, setPeriodo }: { d: Data; periodo: string; setPeriodo: (p: string) => void }) {
   const avg = Object.entries(categoryAverages(d, monthKey(), Number(periodo))).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const total = avg.reduce((a, [, v]) => a + v, 0);
+  const pct = porcentos(avg.map(([, v]) => v));
   const customs = d.config.customCats;
   return (
     <>
@@ -369,12 +370,14 @@ function MediaPorCategoria({ d, periodo, setPeriodo }: { d: Data; periodo: strin
               <span>Total por mês</span><Money v={total} />
             </div>
             <div className="divide-y divide-line">
-              {avg.map(([k, v]) => (
+              {avg.map(([k, v], i) => (
                 <div key={k} className="flex items-center gap-3 py-2">
                   <IconeCategoria cat={k} tam={28} />
                   <span className="flex-1 min-w-0 line-clamp-2 leading-snug break-words">{catName(k, customs)}</span>
-                  <span className="text-[12px] text-ink3 w-10 text-right">{Math.round((v / total) * 100)}%</span>
-                  <Money v={v} className="w-24 text-right" />
+                  <span className="shrink-0 text-right">
+                    <Money v={v} className="block" />
+                    <span className="block text-[12px] text-ink3">{pct[i] || "<1"}%</span>
+                  </span>
                 </div>
               ))}
             </div>
@@ -434,7 +437,7 @@ function AreaForm({ area, gastos, teto, valor, onClose }: { area: Envelope; gast
       // categoria só pode estar numa área: sai das outras
       let out: Data = { ...dd, config: { ...dd.config, envelopes: dd.config.envelopes.map((e) => (e.id === id ? e : { ...e, cats: e.cats.filter((c) => !cats.includes(c)) })) } };
       out = saveEnvelope(out, { ...area, id, label: nome.trim(), cats });
-      const n = parseFloat(quanto.replace(/\./g, "").replace(",", "."));
+      const n = lerNumero(quanto);
       return Number.isFinite(n) && n >= 0 ? setAreaFromNow(out, id, n, teto) : out;
     });
     onClose();
@@ -464,7 +467,7 @@ function AreaForm({ area, gastos, teto, valor, onClose }: { area: Envelope; gast
           </label>
         ))}
       </div>
-      <div className="sticky bottom-0 bg-bg pt-2 pb-1 flex gap-2">
+      <div className="rodape pt-2 flex gap-2">
         {area.id && (
           <Button tone="danger" className="flex-1" onClick={() => { act(`Área “${area.label}” apagada`, (dd) => deleteEnvelope(dd, area.id)); onClose(); }}>
             Apagar

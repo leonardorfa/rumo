@@ -1,7 +1,7 @@
 // CDI de cada dia, direto do Banco Central (série 12 do SGS, pública e grátis).
 // Só a taxa vem da internet; nenhum dado seu sai do iPhone.
 import { localDay } from "./format";
-import { cdbDesde, getData, update } from "./store";
+import { cdbDesde, fantasiaOn, getData, update } from "./store";
 
 const LAST = "cdi-fetched";
 const STATUS = "cdi-status";
@@ -36,6 +36,7 @@ const guarda = (r: CdiResultado) => { try { localStorage.setItem(STATUS, JSON.st
 
 /** Busca o CDI desde a última conferência do CDB. Sem `force`, no máximo a cada 6 horas. */
 export async function refreshCdi(force = false): Promise<CdiResultado> {
+  if (fantasiaOn()) return { ok: true, msg: "No modo fantasia o app não busca o CDI." }; // senão a hora da busca ficava marcada e os seus dados esperavam 6 h
   const desde = cdbDesde(getData());
   if (!desde) return { ok: false, msg: "Cadastre as aplicações ou confira o valor do CDB com o C6 primeiro: sem isso o app não sabe de onde contar." };
   try {

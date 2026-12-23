@@ -13,21 +13,45 @@ const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 const inteiro = (v: string) => Math.max(0, parseInt(v, 10) || 0);
 const tempo = (s: number) => `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""}`;
 
+/** Campos para anotar a corda (na aba e no botão +). */
+export function AnotarCorda({ onSalvo }: { onSalvo?: () => void }) {
+  const c = cordaOf(useData());
+  const hoje = localDay();
+  const [dia, setDia] = useState(hoje);
+  const [min, setMin] = useState("");
+  const [seg, setSeg] = useState("");
+  const [pulos, setPulos] = useState("");
+  const total = inteiro(min) * 60 + inteiro(seg);
+  const ja = c.log.find((x) => x.date === dia);
+  const salvar = () => {
+    act("Corda anotada", (dd) => registrarCorda(dd, dia, total, inteiro(pulos)));
+    setMin(""); setSeg(""); setPulos("");
+    onSalvo?.();
+  };
+  return (
+    <Card>
+      <div className="grid grid-cols-3 gap-2">
+        <label className="block min-w-0"><span className="block text-[13px] text-ink3 px-1 mb-1">Minutos</span>
+          <input inputMode="numeric" className="num text-center !px-1" placeholder={String(c.metaMin)} value={min} onChange={(e) => setMin(e.target.value)} /></label>
+        <label className="block min-w-0"><span className="block text-[13px] text-ink3 px-1 mb-1">Segundos</span>
+          <input inputMode="numeric" className="num text-center !px-1" placeholder="0" value={seg} onChange={(e) => setSeg(e.target.value)} /></label>
+        <label className="block min-w-0"><span className="block text-[13px] text-ink3 px-1 mb-1">Pulos</span>
+          <input inputMode="numeric" className="num text-center !px-1" placeholder="opcional" value={pulos} onChange={(e) => setPulos(e.target.value)} /></label>
+      </div>
+      <label className="block mt-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Dia</span>
+        <input type="date" value={dia} max={hoje} onChange={(e) => setDia(e.target.value || hoje)} /></label>
+      {ja && <p className="text-[12px] text-ink3 px-1 mt-1">Esse dia já tem {tempo(ja.seg)}: o que você anotar soma.</p>}
+      <Button tone="primary" className="w-full mt-3" disabled={!total && !inteiro(pulos)} onClick={salvar}>Salvar</Button>
+    </Card>
+  );
+}
+
 export default function CordaAba() {
   const d = useData();
   const hoje = localDay();
   const c = cordaOf(d);
   const deHoje = c.log.find((x) => x.date === hoje);
   const seq = sequenciaCorda(d, hoje);
-  const [dia, setDia] = useState(hoje);
-  const [min, setMin] = useState("");
-  const [seg, setSeg] = useState("");
-  const [pulos, setPulos] = useState("");
-  const total = inteiro(min) * 60 + inteiro(seg);
-  const salvar = () => {
-    act("Corda anotada", (dd) => registrarCorda(dd, dia, total, inteiro(pulos)));
-    setMin(""); setSeg(""); setPulos("");
-  };
   return (
     <>
       <div className="card p-4 mt-1 grid justify-items-center">
@@ -47,19 +71,7 @@ export default function CordaAba() {
       </div>
 
       <Section>Anotar</Section>
-      <Card>
-        <div className="grid grid-cols-3 gap-2">
-          <label className="block min-w-0"><span className="block text-[13px] text-ink3 px-1 mb-1">Minutos</span>
-            <input inputMode="numeric" className="num text-center !px-1" placeholder={String(c.metaMin)} value={min} onChange={(e) => setMin(e.target.value)} /></label>
-          <label className="block min-w-0"><span className="block text-[13px] text-ink3 px-1 mb-1">Segundos</span>
-            <input inputMode="numeric" className="num text-center !px-1" placeholder="0" value={seg} onChange={(e) => setSeg(e.target.value)} /></label>
-          <label className="block min-w-0"><span className="block text-[13px] text-ink3 px-1 mb-1">Pulos</span>
-            <input inputMode="numeric" className="num text-center !px-1" placeholder="opcional" value={pulos} onChange={(e) => setPulos(e.target.value)} /></label>
-        </div>
-        <label className="block mt-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Dia</span>
-          <input type="date" value={dia} max={hoje} onChange={(e) => setDia(e.target.value || hoje)} /></label>
-        <Button tone="primary" className="w-full mt-3" disabled={!total && !inteiro(pulos)} onClick={salvar}>Salvar</Button>
-      </Card>
+      <AnotarCorda />
 
       <Section>Meta por dia</Section>
       <Card>

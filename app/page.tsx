@@ -13,13 +13,13 @@ import Pai from "@/components/Pai";
 import Treino from "@/components/Treino";
 import Investimentos from "@/components/Investimentos";
 import { AcoesFab } from "@/components/Voz";
-import { Card, FilePick, HideCtx, Toaster, toast } from "@/components/ui";
-import { restoreFile } from "@/lib/backup";
+import { Button, Card, FilePick, HideCtx, Toaster, toast } from "@/components/ui";
+import { restoreFile, shareFile, temDados } from "@/lib/backup";
 import { setAnimOn } from "@/lib/anim";
 import { refreshCdi } from "@/lib/cdi";
 import { coresVars } from "@/lib/cores";
 import { latestMonth } from "@/lib/stats";
-import { fantasiaOn, getData, useData } from "@/lib/store";
+import { DEFEITO, fantasiaOn, getData, leitura, useData } from "@/lib/store";
 
 type Tab = "home" | "extrato" | "pai" | "meta" | "treino" | "cdb" | "mais";
 const TABS: { id: Tab; label: string; icon: NomeIcone }[] = [
@@ -90,7 +90,7 @@ export default function App() {
   const go = (t: Tab) => { setTab(t); window.scrollTo(0, 0); };
   const goReview = () => { setFilter("review"); go("extrato"); };
   const toggleHide = (h: boolean) => setHidden(h);
-  const empty = !d.txs.length && !d.father.length && !d.config.accountBalance;
+  const empty = !temDados(d); // quem só anota treino também tem o app inteiro, com o botão +
 
   if (!ready || !month) return null;
   if (travaValida(d.config.lock) && !aberto) return <Lock onOpen={() => setAberto(true)} />;
@@ -99,13 +99,14 @@ export default function App() {
     <HideCtx.Provider value={hidden && !fantasiaOn()}>
       {fantasiaOn() && <div className="fixed top-0 inset-x-0 z-40 text-center text-[11px] font-semibold bg-[var(--brand)] text-[var(--on-brand)] py-0.5" style={{ paddingTop: "env(safe-area-inset-top)" }}>Modo fantasia: os números são inventados</div>}
       <span className="fixed top-0.5 right-1.5 z-40 text-[10px] text-ink3 opacity-60 pointer-events-none select-none" aria-hidden>v{process.env.NEXT_PUBLIC_VERSION}</span>
-      <main className="mx-auto max-w-[480px] px-4 pb-tab" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+      <main className="mx-auto max-w-[480px] px-4 pb-tab" style={{ paddingTop: "calc(env(safe-area-inset-top) + var(--faixa, 0px))", ["--faixa" as string]: fantasiaOn() ? "20px" : "0px" }}>
+        {leitura.defeito && <DadosComDefeito />}
         {empty && tab === "home" ? (
           <Welcome onStart={() => { try { localStorage.setItem("aba-mais", "importar"); } catch { /* ok */ } go("mais"); }} />
         ) : (
           <>
             {tab === "home" && (
-              <Home month={month} setMonth={setMonth} hidden={hidden} setHidden={toggleHide}
+              <Home month={month} setMonth={setMonth} hidden={hidden && !fantasiaOn()} setHidden={toggleHide}
                 goMeta={() => go("meta")} goCdb={() => go("cdb")} goPai={() => go("pai")} goTreino={() => go("treino")} goMais={() => go("mais")} goExtrato={() => { setFilter("all"); go("extrato"); }} />
             )}
             {tab === "extrato" && <Extrato month={month} setMonth={setMonth} filter={filter} setFilter={setFilter} />}
@@ -118,7 +119,7 @@ export default function App() {
         )}
       </main>
 
-      {!empty && <AcoesFab onNovo={() => setNovo(true)} />}
+      {!(empty && tab === "home") && <AcoesFab onNovo={() => setNovo(true)} />}
       <NewTx open={novo} onClose={() => setNovo(false)} />
 
       <nav className="barra fixed bottom-0 inset-x-0 z-40" style={{ paddingBottom: "max(6px, env(safe-area-inset-bottom))" }}>
@@ -139,6 +140,17 @@ export default function App() {
       </nav>
       <Toaster />
     </HideCtx.Provider>
+  );
+}
+
+/** O que estava gravado não abriu: avisa e oferece a cópia guardada, em vez de começar do zero calado. */
+function DadosComDefeito() {
+  return (
+    <Card className="mt-3 border border-alert">
+      <div className="font-semibold text-alert">Seus dados não abriram direito</div>
+      <p className="text-[13px] text-ink2 mt-1 mb-3">O app voltou para a última cópia que funcionava. Confira se falta algo. O arquivo original foi guardado neste aparelho.</p>
+      <Button className="w-full" onClick={() => shareFile(new File([localStorage.getItem(DEFEITO) ?? ""], "orbita-original.json", { type: "application/json" }))}>Salvar o arquivo original</Button>
+    </Card>
   );
 }
 

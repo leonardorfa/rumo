@@ -17,16 +17,16 @@
   --line: rgba(30, 50, 110, 0.09);
   --ink: #0c1535;
   --ink2: #465270;
-  --ink3: #67728f;
+  --ink3: #5d6883;
   --brand: #2f5fe0;
   --link: #2952cc;
   --on-brand: #ffffff;
   --meu: #2f6bf0;
   --pai: #d96a1f;
-  --ok: #0c8f68;
-  --alert: #cf3d55;
+  --ok: #0a805d;
+  --alert: #c93650;
   --meta: #a97510;
-  --s1: #0a86b0; --s2: #6d4fe0; --s3: #0c8f68; --s4: #2f6bf0; --s5: #c92a77; --s6: #bd6f08;
+  --s1: #0a86b0; --s2: #6d4fe0; --s3: #0a805d; --s4: #2f6bf0; --s5: #c92a77; --s6: #bd6f08;
   --hero: linear-gradient(155deg, #14235a 0%, #1b2f78 55%, #34267a 100%);
   --nav: rgba(255, 255, 255, 0.9);
   --shadow: 0 1px 2px rgba(12, 21, 53, 0.05), 0 8px 24px rgba(12, 21, 53, 0.06);
@@ -139,12 +139,11 @@ input[type="date"], input[type="month"], input[type="time"], input[type="week"] 
   -webkit-appearance: none; appearance: none; display: block; min-height: 46px; line-height: 1.2;
 }
 input[type="date"]::-webkit-date-and-time-value, input[type="month"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
-select { -webkit-appearance: none; appearance: none; padding-right: 30px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%237d8aa0' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 12px center; }
 /* A lista aberta (no computador) não aceita fundo translúcido: ficava texto claro em fundo claro no escuro. */
 select option, select optgroup { background-color: var(--card); color: var(--ink); }
 .grid > *, .flex > * { min-width: 0; }
+/* Botões fixos no pé das janelas: vão até a borda, senão o conteúdo aparecia embaixo deles. */
+.rodape { --pe: calc(20px + env(safe-area-inset-bottom)); position: sticky; bottom: calc(-1 * var(--pe)); margin-bottom: calc(-1 * var(--pe)); padding-bottom: var(--pe); background: var(--sheet); z-index: 5; }
 
 input,
 textarea,
@@ -158,6 +157,10 @@ select {
   width: 100%;
   outline: none;
 }
+/* depois da regra acima, que senão apagava a seta e o espaço dela */
+select { -webkit-appearance: none; appearance: none; padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%237d8aa0' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; }
 input:focus-visible,
 textarea:focus-visible,
 button:focus-visible {

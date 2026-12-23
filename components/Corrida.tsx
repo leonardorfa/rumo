@@ -406,7 +406,7 @@ function Numero({ rotulo, valor, onChange }: { rotulo: string; valor: string; on
   );
 }
 
-function CorridaForm({ c, leitura, onClose }: { c?: Corrida; leitura?: LeituraStrava; onClose: () => void }) {
+export function CorridaForm({ c, leitura, onClose }: { c?: Corrida; leitura?: LeituraStrava; onClose: () => void }) {
   const d = useData();
   const ini = c ?? leitura;
   const texto = (v?: number) => (v === undefined ? "" : String(v));

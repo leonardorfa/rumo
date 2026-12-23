@@ -65,8 +65,8 @@ export function demoData(real: Data): Data {
     ] });
   }
   const weights = Array.from({ length: 10 }, (_, i) => ({ date: iso(-63 + i * 7), kg: Math.round((82 - i * 0.6) * 10) / 10 }));
-  const corridas = [-1, -3, -6, -8, -10, -13].map((off, i) => ({ id: id("c"), date: iso(off), km: [5, 6.2, 4.5, 7, 5.5, 8][i], seg: [1650, 2050, 1480, 2380, 1830, 2760][i] }));
-  const corda = { metaMin: 10, log: [-1, -2, -3, -5, -6].map((off) => ({ date: iso(off), seg: 600 + (off % 3) * 60, pulos: 900 })) };
+  const corridas = [-1, -3, -6, -8, -10, -13].map((off, i) => ({ id: id("c"), date: iso(off), km: [5, 6.2, 4.5, 7, 5.5, 8][i], seg: [1650, 2050, 1480, 2380, 1830, 2760][i] })).reverse();
+  const corda = { metaMin: 10, log: [-1, -2, -3, -5, -6].map((off) => ({ date: iso(off), seg: 600 - (off % 3) * 60, pulos: 900 })).reverse() };
 
   return {
     ...real,

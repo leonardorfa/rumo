@@ -51,7 +51,7 @@ const PAI = /\b(meu pai|do pai|pro pai|pra meu pai|para o meu pai|para meu pai|p
 function valor(t: string): { v: number; resto: string } | null {
   let m = t.match(/(\d+(?:[.,]\d+)?)\s*mil\b/);
   if (m) return { v: parseFloat(m[1].replace(",", ".")) * 1000, resto: t.replace(m[0], " ") };
-  m = t.match(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?(?:\s*(?:reais|real|conto|pila|contos))?(?:\s*e\s*(\d{1,2})\s*centavos?)?/);
+  m = t.match(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:[,.](\d{1,2})(?!\d))?(?:\s*(?:reais|real|conto|pila|contos))?(?:\s*e\s*(\d{1,2})\s*centavos?)?/);
   if (!m) return null;
   const inteiro = parseInt(m[1].replace(/\./g, ""), 10);
   const cent = m[2] ? parseInt(m[2].padEnd(2, "0"), 10) : m[3] ? parseInt(m[3], 10) : 0;

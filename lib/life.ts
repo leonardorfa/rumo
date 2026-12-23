@@ -235,9 +235,16 @@ export function lastSets(d: Data, ex: string, antesDe?: string): { date: string;
   return w ? { date: w.date, sets: w.sets.filter((s) => norm(s.ex) === norm(ex)).map(semEx) } : null;
 }
 
-/** Evolução de um exercício: melhor série (1RM estimado), maior carga e volume de cada treino. */
+/** Um item por dia: dois treinos no mesmo dia somam as séries (senão o dia aparecia repetido e um escondia o outro). */
+function treinosPorDia(d: Data): { date: string; sets: Workout["sets"] }[] {
+  const dias = new Map<string, Workout["sets"]>();
+  for (const w of fitOf(d).workouts) dias.set(w.date, [...(dias.get(w.date) ?? []), ...w.sets]);
+  return [...dias].map(([date, sets]) => ({ date, sets }));
+}
+
+/** Evolução de um exercício: melhor série (1RM estimado), maior carga e volume de cada dia. */
 export function exerciseHistory(d: Data, ex: string) {
-  return fitOf(d).workouts.flatMap((w) => {
+  return treinosPorDia(d).flatMap((w) => {
     const ss = validas(w.sets).filter((s) => norm(s.ex) === norm(ex));
     const lados = ss.flatMap(ladosDe);
     if (!lados.length) return [];
@@ -259,7 +266,9 @@ export interface Recorde { ex: string; tipo: "carga" | "repetições" | "carga e
  * tinha feito, passou das repetições que você tinha feito naquela carga ou em carga maior.
  */
 export function recordesDe(d: Data, w: Workout): Recorde[] {
-  const antes = fitOf(d).workouts.filter((x) => x.date < w.date && x.id !== w.id);
+  // no mesmo dia, "antes" é o treino salvo antes deste
+  const ws = fitOf(d).workouts, pos = ws.findIndex((x) => x.id === w.id);
+  const antes = ws.filter((x, i) => x.id !== w.id && (x.date < w.date || (x.date === w.date && pos >= 0 && i < pos)));
   const out: Recorde[] = [];
   for (const ex of [...new Set(w.sets.map((s) => s.ex))]) {
     const prev = antes.flatMap((x) => validas(x.sets).filter((s) => norm(s.ex) === norm(ex)).flatMap(ladosDe));
@@ -290,7 +299,7 @@ export function melhorSerie(d: Data, ex: string): { kg: number; reps: number; da
 
 /** Cada treino em que você fez o exercício (do mais antigo ao mais novo), só com as séries que contam. */
 export function sessoesDe(d: Data, ex: string, antesDe?: string) {
-  return fitOf(d).workouts.flatMap((w) => {
+  return treinosPorDia(d).flatMap((w) => {
     if (antesDe && w.date >= antesDe) return [];
     const ss = validas(w.sets).filter((s) => norm(s.ex) === norm(ex) && ladosDe(s).length).map(({ kg, reps, dir }) => ({ kg, reps, ...(dir ? { dir } : {}) }));
     return ss.length ? [{ date: w.date, sets: ss, kg: Math.max(...ss.flatMap(ladosDe).map((s) => s.kg)) }] : [];
@@ -351,7 +360,8 @@ const REGRAS: [RegExp, string][] = [
 ];
 /** Grupo muscular de um exercício: o que você escolheu, senão pelo nome. */
 export function grupoDe(d: Data, ex: string): string {
-  const mine = fitOf(d).exGroups?.[ex];
+  const meus = fitOf(d).exGroups ?? {};
+  const mine = meus[ex] ?? Object.entries(meus).find(([k]) => norm(k) === norm(ex))?.[1];
   if (mine && mine !== "Abdômen") return mine;
   return REGRAS.find(([re]) => re.test(ex))?.[1] ?? "Outros";
 }
@@ -363,7 +373,8 @@ export function grupoDaRotina(d: Data, r: Routine): string {
   return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Outros";
 }
 export function setExGroup(d: Data, ex: string, g: string): Data {
-  return setFit(d, { exGroups: { ...fitOf(d).exGroups, [ex]: g } });
+  const outros = Object.fromEntries(Object.entries(fitOf(d).exGroups ?? {}).filter(([k]) => norm(k) !== norm(ex)));
+  return setFit(d, { exGroups: { ...outros, [ex]: g } });
 }
 /** Agrupa na ordem de GRUPOS, sem grupos vazios. */
 export function agrupar<T>(itens: T[], grupo: (x: T) => string): { grupo: string; itens: T[] }[] {
@@ -729,7 +740,14 @@ export function juntarExercicios(d: Data, de: string, para: string): Data {
   const gde = Object.entries(grupos).find(([k]) => norm(k) === norm(de))?.[1];
   for (const k of Object.keys(grupos)) if (norm(k) === norm(de)) delete grupos[k];
   if (gde && !Object.keys(grupos).some((k) => norm(k) === norm(para))) grupos[para] = gde;
+  // a marca de esquerdo e direito acompanha o nome novo
+  const uni = { ...(f.unilateral ?? {}) };
+  if (norm(de) in uni && norm(de) !== norm(para)) {
+    if (!(norm(para) in uni)) uni[norm(para)] = uni[norm(de)];
+    delete uni[norm(de)];
+  }
   return setFit(d, {
+    ...(f.unilateral ? { unilateral: uni } : {}),
     routines: f.routines.map((r) => ({ ...r, exercises: unico(r.exercises.map(troca)) })),
     workouts: f.workouts.map((w) => ({ ...w, sets: w.sets.map((s) => ({ ...s, ex: troca(s.ex) })), ...(w.pend ? { pend: unico(w.pend.map(troca)).filter((e) => !w.sets.some((s) => norm(s.ex) === norm(e))) } : {}) })),
     dayExtra: Object.fromEntries(Object.entries(f.dayExtra ?? {}).map(([k, v]) => [k, v.extra ? { ...v, extra: unico(v.extra.map(troca)) } : v])),

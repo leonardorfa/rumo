@@ -64,10 +64,22 @@ function read(): Data {
       return d;
     }
   } catch {
-    /* dado corrompido ou storage bloqueado: começa vazio, backup resolve */
+    // Os dados não abriram: guarda o texto como está (a próxima alteração gravaria por cima) e tenta o ponto de volta mais novo.
+    const raw = lsGet(KEY);
+    if (raw) {
+      lsSet(DEFEITO, raw);
+      leitura.defeito = true;
+      for (const s of listSnapshots()) {
+        try { return withDefaults(JSON.parse(s.json)); } catch { /* tenta o anterior */ }
+      }
+    }
   }
   return empty();
 }
+/** Cópia do que estava gravado quando os dados não abriram. */
+export const DEFEITO = "financas:v1:defeito";
+/** `defeito`: os dados não abriram nesta sessão (a tela avisa). */
+export const leitura = { defeito: false };
 
 function withDefaults(d: Data): Data {
   const { fixedSpotify, fixedClaude, smartfit, ...cfg } = (d.config ?? {}) as Partial<Config> & Record<string, number>;
@@ -83,8 +95,9 @@ function withDefaults(d: Data): Data {
   // Passa a render a partir de hoje.
   if (config.rendaFixa > 0 && !config.rendaFixaDate) config.rendaFixaDate = localDay();
   const out = { ...empty(), ...d, config };
+  for (const k of ["txs", "father", "receivables", "rules"] as const) if (!Array.isArray(out[k])) out[k] = [];
   // Extrato no formato novo do C6 (nov/2026) virava uma entrada falsa "a 14/11/2026" com o saldo como valor: some aqui.
-  out.txs = (out.txs ?? []).filter((t) => t.manual || !/^a \d{2}\/\d{2}\/\d{4}$/i.test(t.description.trim()));
+  out.txs = (out.txs ?? []).filter((t) => t.manual || !/^a \d{2}\/\d{2}\/\d{4}$/i.test((t.description ?? "").trim()));
   return semPredefinidos(config.rendaFixa > 0 && !(config.cdb.tranches ?? []).length ? migrarParaAplicacoes(out) : out);
 }
 
@@ -99,6 +112,14 @@ export function setFantasia(on: boolean) {
   lsSet(FANTASIA, on ? "1" : "0");
   listeners.forEach((l) => l());
 }
+
+/** Outra aba (ou janela) gravou: relê tudo, senão a próxima alteração daqui apagaria a de lá. */
+export function recarregar(chave: string | null) {
+  if (chave !== null && chave !== KEY && chave !== FANTASIA) return;
+  cache = null; fantasia = null; demoCache = null; ultimoSnap = undefined;
+  listeners.forEach((l) => l());
+}
+if (typeof window !== "undefined") window.addEventListener("storage", (e) => recarregar(e.key));
 
 export function getData(): Data {
   if (fantasiaOn()) {
@@ -171,6 +192,12 @@ export function setData(d: Data) {
   listeners.forEach((l) => l());
 }
 
+/** "Desfazer": volta ao estado de antes, mas só no mesmo modo (o de fantasia nunca pode ser gravado nos seus dados). */
+export function desfazerPara(antes: Data): () => boolean {
+  const modo = fantasiaOn();
+  return () => { if (fantasiaOn() !== modo) return false; setData(antes); return true; };
+}
+
 export const update = (fn: (d: Data) => Data) => setData(fn(getData()));
 
 export function useData(): Data {
@@ -198,11 +225,11 @@ export const fatherBalance = (d: Data) =>
 
 /** Dias de semana depois de `from` e antes de `to` (as duas pontas fora). */
 function weekdaysBetween(from: string, to: string): number {
-  let n = 0;
-  const cur = new Date(from + "T12:00:00");
-  for (cur.setDate(cur.getDate() + 1); localDay(cur) < to && n < 400; cur.setDate(cur.getDate() + 1)) {
-    if (cur.getDay() !== 0 && cur.getDay() !== 6) n++;
-  }
+  const dias = Math.round((Date.parse(to + "T12:00:00Z") - Date.parse(from + "T12:00:00Z")) / 86400000) - 1;
+  if (dias <= 0) return 0;
+  let n = Math.floor(dias / 7) * 5;
+  const dia1 = new Date(from + "T12:00:00Z").getUTCDay() + 1;
+  for (let i = 0; i < dias % 7; i++) if ((dia1 + i) % 7 !== 0 && (dia1 + i) % 7 !== 6) n++;
   return n;
 }
 
@@ -460,11 +487,11 @@ export function addReceivable(d: Data, r: { person: string; description: string;
 }
 
 /** A pessoa pagou (tudo ou parte). Se entrou na conta agora, lança a entrada referente a isso. */
-export function payReceivable(d: Data, id: string, p: { amount: number; date: string; entrouNaConta: boolean }): Data {
+export function payReceivable(d: Data, id: string, p: { amount: number; date: string; entrouNaConta: boolean; txId?: string }): Data {
   const r = (d.receivables || []).find((x) => x.id === id);
   if (!r) return d;
   let out = d;
-  let txId: string | undefined;
+  let txId = p.txId;
   if (p.entrouNaConta) {
     out = addManual(out, { date: p.date, description: `${r.person} pagou${r.description ? ": " + r.description : ""}`, amount: r2(p.amount), category: "income_debt" });
     txId = out.txs[out.txs.length - 1].id;
@@ -479,15 +506,17 @@ export function payReceivable(d: Data, id: string, p: { amount: number; date: st
 export function payPerson(d: Data, person: string, p: { amount: number; date: string; entrouNaConta: boolean }): Data {
   let resta = r2(p.amount);
   let out = d;
+  let txId: string | undefined;
   const abertas = openReceivableOf(d, person);
+  if (p.entrouNaConta) {
+    out = addManual(out, { date: p.date, description: `${abertas[0]?.person ?? person} pagou`, amount: r2(p.amount), category: "income_debt" });
+    txId = out.txs[out.txs.length - 1].id; // apagar a entrada reabre a dívida
+  }
   for (const r of abertas) {
     if (resta <= 0) break;
     const parte = Math.min(resta, receivableLeft(r));
-    out = payReceivable(out, r.id, { amount: parte, date: p.date, entrouNaConta: false });
+    out = payReceivable(out, r.id, { amount: parte, date: p.date, entrouNaConta: false, txId });
     resta = r2(resta - parte);
-  }
-  if (p.entrouNaConta) {
-    out = addManual(out, { date: p.date, description: `${abertas[0]?.person ?? person} pagou`, amount: r2(p.amount), category: "income_debt" });
   }
   return out;
 }
@@ -539,8 +568,50 @@ const uid = () => crypto.randomUUID?.() ?? Math.random().toString(36).slice(2);
 const today = () => localDay();
 const dupKey = (t: { date: string; description: string; amount: number }) =>
   `${t.date}|${normalize(t.description)}|${t.amount.toFixed(2)}`;
-/** Chaves que já estão no app. Transação dividida conta pela original. */
-const seenKeys = (txs: Tx[]) => new Set(txs.flatMap((t) => (t.splitFrom ? [dupKey(t), t.splitFrom] : [dupKey(t)])));
+/**
+ * Tira do arquivo só o que o app já tem, contando: duas compras iguais no mesmo dia são duas compras,
+ * e reimportar o mesmo arquivo não repete nenhuma. Transação dividida conta pela original.
+ */
+function soNovos<T extends { date: string; description: string; amount: number }>(txs: Tx[], doArquivo: T[]): T[] {
+  const tem = new Map<string, number>();
+  const divididas = new Map<string, number>();
+  for (const t of txs) {
+    if (t.splitFrom) divididas.set(t.splitFrom, (divididas.get(t.splitFrom) ?? 0) + t.amount);
+    else tem.set(dupKey(t), (tem.get(dupKey(t)) ?? 0) + 1);
+  }
+  // os pedaços somam o valor da original: a soma diz quantas originais iguais foram divididas
+  for (const [k, soma] of divididas) tem.set(k, (tem.get(k) ?? 0) + Math.max(1, Math.round(soma / Number(k.split("|").pop()))));
+  return doArquivo.filter((p) => {
+    const k = dupKey(p), n = tem.get(k) ?? 0;
+    if (n > 0) tem.set(k, n - 1);
+    return n <= 0;
+  });
+}
+
+/** Liga cada saída para CDB à aplicação que já existe (mesmo dia e valor) ou cria uma, se for mais nova que a última conferência. */
+function somaAplicacoes(d: Data, ts: CdbTranche[], saidas: Tx[]): CdbTranche[] {
+  const ultimaConferencia = ts.reduce((m, tr) => (tr.checkDate && tr.checkDate > m ? tr.checkDate : m), "");
+  for (const x of saidas) {
+    const igual = ts.find((tr) => !tr.txId && tr.date === x.date && Math.abs(tr.principal + x.amount) < 0.01);
+    if (igual) ts = ts.map((tr) => (tr === igual ? { ...tr, txId: x.id } : tr));
+    else if (!ultimaConferencia || x.date > ultimaConferencia) ts = [...ts, trancheDeLancamento({ ...d, config: { ...d.config, cdb: { ...d.config.cdb, tranches: ts } } }, x)];
+  }
+  return ts;
+}
+
+/** Trocou a categoria: o que virou "guardar" entra no CDB e o que deixou de ser sai de lá (senão o dinheiro sumia do total). */
+function ajustaCdb(antes: Data, depois: Data, mexidos: Tx[]): Data {
+  const era = new Map(antes.txs.map((t) => [t.id, typeOf(t.category) === "savings"]));
+  const entrou = mexidos.filter((t) => !t.card && !era.get(t.id) && typeOf(t.category) === "savings");
+  const saiu = new Set(mexidos.filter((t) => era.get(t.id) && typeOf(t.category) !== "savings").map((t) => t.id));
+  if (!entrou.length && !saiu.size) return depois;
+  const { cdb, rendaFixaDate } = depois.config;
+  const novo = usaTranches(depois)
+    ? { ...cdb, tranches: somaAplicacoes(depois, (cdb.tranches ?? []).filter((tr) => !tr.txId || !saiu.has(tr.txId)), entrou.filter((t) => t.amount < 0)) }
+    : { ...cdb, moves: [...(cdb.moves || []).filter((m) => !m.txId || !saiu.has(m.txId)),
+        ...entrou.filter((t) => !rendaFixaDate || t.date > rendaFixaDate).map((t) => ({ date: t.date, amount: r2(-t.amount), txId: t.id }))] };
+  return { ...depois, config: { ...depois.config, cdb: novo } };
+}
 
 // ---------- importação ----------
 
@@ -560,13 +631,13 @@ export function importParsed(
   closingBalance: number | null,
   statementDate: string | null = null
 ): { data: Data; stats: ImportStats } {
-  const seen = seenKeys(d.txs);
-  const fresh = parsed.filter((p) => {
-    const k = dupKey(p);
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+  const lastTx = parsed.reduce((m, t) => (t.date > m ? t.date : m), "");
+  const firstTx = parsed.reduce((m, t) => (!m || t.date < m ? t.date : m), "");
+  const stmtDate = statementDate || lastTx || today();
+  // O que você lançou na mão dentro do período vem do extrato de verdade:
+  // some com os lançamentos manuais para não contar duas vezes.
+  const kept = d.txs.filter((t) => !(t.manual && t.date >= firstTx && t.date <= stmtDate));
+  const fresh = soNovos(kept, parsed); // contra os que ficam: um manual igual ao do extrato sai, e o do extrato precisa entrar
   const pt = detectPassthroughs(fresh);
   const txs: Tx[] = fresh.map((p, i) => {
     const c = pt.has(i) ? { category: "passthrough", review: true } : classify(p.description, p.amount, d.rules);
@@ -575,12 +646,6 @@ export function importParsed(
 
   const cfg = { ...d.config };
   const before = cfg.accountBalance;
-  const lastTx = parsed.reduce((m, t) => (t.date > m ? t.date : m), "");
-  const firstTx = parsed.reduce((m, t) => (!m || t.date < m ? t.date : m), "");
-  const stmtDate = statementDate || lastTx || today();
-  // O que você lançou na mão dentro do período agora vem do extrato de verdade:
-  // some com os lançamentos manuais para não contar duas vezes.
-  const kept = d.txs.filter((t) => !(t.manual && t.date >= firstTx && t.date <= stmtDate));
   const replacedManual = d.txs.length - kept.length;
   // Extrato mais antigo que o último extrato que já temos só entra como histórico.
   // (Lançamento seu de hoje move o balanceDate, mas não é extrato: não pode travar o saldo.)
@@ -617,13 +682,7 @@ export function importParsed(
       usados.add(novo.id);
       return [{ ...tr, txId: novo.id }];
     });
-    const ultimaConferencia = ts.reduce((m, tr) => (tr.checkDate && tr.checkDate > m ? tr.checkDate : m), "");
-    for (const x of livres) {
-      if (usados.has(x.id)) continue;
-      const igual = ts.find((tr) => !tr.txId && tr.date === x.date && Math.abs(tr.principal + x.amount) < 0.01);
-      if (igual) ts = ts.map((tr) => (tr === igual ? { ...tr, txId: x.id } : tr));
-      else if (!ultimaConferencia || x.date > ultimaConferencia) ts = [...ts, trancheDeLancamento({ ...d, config: { ...d.config, cdb: { ...d.config.cdb, tranches: ts } } }, x)];
-    }
+    ts = somaAplicacoes(d, ts, livres.filter((x) => !usados.has(x.id)));
     cfg.cdb = { ...cfg.cdb, tranches: ts };
   } else {
     let moves = (cfg.cdb.moves || []).filter((m) => !m.txId || !apagados.has(m.txId));
@@ -658,13 +717,7 @@ export function importInvoice(
   purchases: (ParsedTransaction & { installment?: string })[],
   meta: { due: string | null; total: number | null } = { due: null, total: null }
 ): { data: Data; imported: number; duplicates: number; review: number } {
-  const seen = seenKeys(d.txs);
-  const fresh = purchases.filter((p) => {
-    const k = dupKey(p);
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+  const fresh = soNovos(d.txs, purchases);
   const txs: Tx[] = fresh.map((p) => ({
     id: uid(),
     date: p.date,
@@ -830,7 +883,7 @@ export function recategorize(d: Data, id: string, category: string, learn: boole
   const rules: Rule[] = learn && pattern
     ? [...d.rules.filter((r) => !(r.pattern === pattern && r.sign === sign)), { pattern, category, sign, learned: true }]
     : d.rules;
-  return { data: syncFather({ ...d, txs, rules }, mexidos), applied };
+  return { data: syncFather(ajustaCdb(d, { ...d, txs, rules }, mexidos), mexidos), applied };
 }
 
 export const confirmTx = (d: Data, id: string): Data => ({
@@ -845,15 +898,25 @@ export function deleteTx(d: Data, id: string): Data {
     cfg.accountBalance = r2(cfg.accountBalance - t.amount);
     cfg.cdb = { ...cfg.cdb, moves: (cfg.cdb.moves || []).filter((m) => m.txId !== id), ...(cfg.cdb.tranches ? { tranches: cfg.cdb.tranches.filter((tr) => tr.txId !== id) } : {}) };
   }
-  return recalcFather({ ...d, config: cfg, txs: d.txs.filter((x) => x.id !== id), father: d.father.filter((e) => e.txId !== id) });
+  // a entrada de quem te pagou: sem ela, a dívida volta a ficar em aberto
+  const receivables = (d.receivables || []).map((r) => (r.payments.some((p) => p.txId === id) ? { ...r, payments: r.payments.filter((p) => p.txId !== id) } : r));
+  return recalcFather({ ...d, receivables, config: cfg, txs: d.txs.filter((x) => x.id !== id), father: d.father.filter((e) => e.txId !== id) });
 }
 
 /** Corrigir um lançamento manual: desfaz o antigo e lança de novo. */
 export function editManual(d: Data, id: string, t: { date: string; description: string; amount: number; category: string; note?: string }): Data {
   const antes = d.txs.find((x) => x.id === id);
   if (!antes?.manual) return d;
-  const out = addManual(deleteTx(d, id), t);
+  let out = addManual(deleteTx(d, id), t);
   const novo = out.txs[out.txs.length - 1];
+  // era o pagamento de quem te deve: abate das mesmas dívidas, com o valor corrigido (o que passar fica na última)
+  const pagas = t.category === "income_debt" ? (d.receivables || []).filter((r) => r.payments.some((p) => p.txId === id)) : [];
+  let resta = r2(t.amount);
+  pagas.forEach((r, i) => {
+    const parte = i === pagas.length - 1 ? resta : Math.min(resta, receivableLeft(out.receivables!.find((x) => x.id === r.id)!));
+    if (parte > 0) out = payReceivable(out, r.id, { amount: parte, date: t.date, entrouNaConta: false, txId: novo.id });
+    resta = r2(resta - parte);
+  });
   return t.note ? { ...out, txs: out.txs.map((x) => (x.id === novo.id ? { ...x, note: t.note } : x)) } : out;
 }
 

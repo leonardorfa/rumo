@@ -5,10 +5,10 @@ import { Icone } from "./Icones";
 
 import { useState } from "react";
 import { catName, pickerGroups } from "@/lib/categories";
-import { brl, localDay, monthName } from "@/lib/format";
+import { brl, localDay, monthName, lerNumero } from "@/lib/format";
 import { typeOf } from "@/lib/categories";
-import { addManual, addParcelamento, fatherBalance, getData, monthKey, update, useData } from "@/lib/store";
-import { Button, Money, Segmented, Sheet, toast } from "./ui";
+import { addManual, addParcelamento, fatherBalance, getData, monthKey, useData } from "@/lib/store";
+import { act, Button, Money, Segmented, Sheet } from "./ui";
 import { VozSheet } from "./Voz";
 import { NovoReceber } from "./Receber";
 
@@ -27,7 +27,7 @@ export default function NewTx({ open, onClose }: { open: boolean; onClose: () =>
   const [cat, setCat] = useState("");
   const [voz, setVoz] = useState(false);
 
-  const n = parseFloat(value.replace(/\./g, "").replace(",", "."));
+  const n = lerNumero(value);
   const amount = Number.isFinite(n) ? (dir === "out" ? -Math.abs(n) : Math.abs(n)) : NaN;
   const groups = pickerGroups(customs).filter((g) =>
     dir === "out" ? g.label !== "Entradas" : g.label === "Entradas" || g.label === "Do pai"
@@ -35,13 +35,11 @@ export default function NewTx({ open, onClose }: { open: boolean; onClose: () =>
 
   function save() {
     if (!Number.isFinite(amount) || !cat) return;
-    update((dd) => addManual(dd, { date, description: desc.trim() || catName(cat, customs), amount, category: cat }));
-    if (typeOf(cat) === "fathers") {
+    act(() => {
+      if (typeOf(cat) !== "fathers") return amount < 0 ? "Lançado e descontado do saldo" : "Lançado e somado ao saldo";
       const b = fatherBalance(getData());
-      toast(b >= 0 ? `Saiu do crédito do pai: sobram ${brl(b)}` : `Seu pai passou a te dever ${brl(-b)}`);
-    } else {
-      toast("Lançado e descontado do saldo");
-    }
+      return b >= 0 ? `Crédito do pai: ${brl(b)}` : `Seu pai passou a te dever ${brl(-b)}`;
+    }, (dd) => addManual(dd, { date, description: desc.trim() || catName(cat, customs), amount, category: cat }));
     setValue(""); setDesc(""); setCat("");
     onClose();
   }
@@ -91,7 +89,7 @@ export default function NewTx({ open, onClose }: { open: boolean; onClose: () =>
         </div>
       ))}
 
-      <div className="sticky bottom-0 bg-bg pt-2 pb-1">
+      <div className="rodape pt-2">
         <Button tone="primary" className="w-full" disabled={!Number.isFinite(amount) || !cat} onClick={save}>
           {Number.isFinite(amount) ? <>Lançar <Money v={amount} signed /></> : "Lançar"}
         </Button>
@@ -121,7 +119,7 @@ function Parcelado({ onDone }: { onDone: () => void }) {
   const [until, setUntil] = useState("");
   const [match, setMatch] = useState("");
 
-  const v = parseFloat(value.replace(/\./g, "").replace(",", "."));
+  const v = lerNumero(value);
   const n = until && until >= from ? nMeses(from, until) : 0;
   const parcela = Number.isFinite(v) && v > 0 && n ? (tipo === "total" ? v / n : v) : NaN;
   const ok = Number.isFinite(parcela) && !!desc.trim();
@@ -167,10 +165,9 @@ function Parcelado({ onDone }: { onDone: () => void }) {
       </label>
 
 
-      <div className="sticky bottom-0 bg-bg pt-2 pb-1">
+      <div className="rodape pt-2">
         <Button tone="primary" className="w-full" disabled={!ok} onClick={() => {
-          update((dd) => addParcelamento(dd, { name: desc.trim(), parcela, from, until, match }));
-          toast(`${desc.trim()}: ${n}x de ${brl(parcela)}`);
+          act(`${desc.trim()}: ${n}x de ${brl(parcela)}`, (dd) => addParcelamento(dd, { name: desc.trim(), parcela, from, until, match }));
           onDone();
         }}>
           Criar parcelamento

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { brl, brl0, localDay, shiftMonth } from "@/lib/format";
+import { brl, brl0, localDay, shiftMonth, lerNumero as parse } from "@/lib/format";
 import {
   ageAt, ageText, birthdayAt, deleteGoal, fitOf, goalStatus, logGoal, moneyPlan, saveGoal, spanText, weightTrend,
 } from "@/lib/life";
@@ -18,7 +18,6 @@ import { metasResumo } from "@/lib/metas";
 import { PesoSheet } from "./Treino";
 import { act, Button, Card, Money, Progress, Section, Segmented, Sheet, toast } from "./ui";
 
-const parse = (v: string) => parseFloat(v.replace(/\./g, "").replace(",", "."));
 const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 const num = (v: number, max = 1) => v.toLocaleString("pt-BR", { maximumFractionDigits: max });
 const fmtG = (g: Goal, v: number) => (g.unit === "R$" ? brl0(v) : `${num(v)} ${g.unit}`);
@@ -357,10 +356,10 @@ function GoalForm({ g, onClose }: { g: Goal | null; onClose: () => void }) {
         </label>
       ) : <p className="text-[13px] text-ink3 px-1 mb-3">Informe a data de nascimento na tela Metas para usar “aos X anos”.</p>}
       {tipo === "net" && (
-        <label className="block mb-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Retorno esperado ao ano (%) — vazio usa o padrão de Ajustes ({d.config.prefs.returnPct}%)</span>
+        <label className="block mb-3"><span className="block text-[13px] text-ink3 px-1 mb-1">Retorno esperado ao ano (%). Vazio usa o padrão das Configurações ({d.config.prefs.returnPct}%)</span>
           <input inputMode="decimal" className="num" value={ret} onChange={(e) => setRet(e.target.value)} /></label>
       )}
-      <div className="sticky bottom-0 bg-bg pt-2 pb-1 flex gap-2">
+      <div className="rodape pt-2 flex gap-2">
         {g && <Button tone="danger" className="flex-1" onClick={() => { act(`Meta “${g.title}” apagada`, (dd) => deleteGoal(dd, g.id)); onClose(); }}>Apagar</Button>}
         <Button tone="primary" className="flex-[2]" disabled={!ok} onClick={() => {
           const r = parse(ret);
